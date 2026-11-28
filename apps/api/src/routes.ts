@@ -1,0 +1,128 @@
+import { Router } from "express";
+import rateLimit from "express-rate-limit";
+import { z } from "zod";
+import { ROLES } from "./access.js";
+import { clearSession, fail, h, need, requireAuth, setSession } from "./http.js";
+import { FileDoc } from "./models.js";
+import { access, activity, auth, settings, users } from "./services/admin.js";
+import { customers, suppliers } from "./services/parties.js";
+import { designs } from "./services/designs.js";
+import { invoices, stock } from "./services/inventory.js";
+import { dashboard, reports } from "./services/reports.js";
+
+const phone = z.string().trim().regex(/^[0-9+\-\s]{7,15}$/, "Enter a valid phone number");
+const optPhone = z.string().trim().regex(/^([0-9+\-\s]{7,15})?$/, "Enter a valid phone number").optional();
+const str = (max = 500) => z.string().trim().max(max).optional();
+const date = z.string().min(8, "Enter a date");
+const num = z.number().finite();
+const role = z.enum(ROLES);
+const pwd = z.string().min(8, "Use at least 8 characters").max(200);
+
+const S = {
+  login: z.object({ email: z.string().email("Enter a valid email address"), password: z.string().min(1).max(200) }),
+  email: z.object({ email: z.string().email("Enter a valid email address") }),
+  reset: z.object({ token: z.string().min(10), password: pwd }),
+  change: z.object({ current: z.string().min(1), next: pwd }),
+  customer: z.object({ name: z.string().trim().min(2, "Enter the customer's name").max(120), phone, altPhone: optPhone, city: str(80), address: str(300), business: str(200), notes: str(1000) }),
+  supplier: z.object({ name: z.string().trim().min(2, "Enter the supplier's name").max(120), phone, category: z.string().min(1, "Choose a category"), address: str(300), notes: str(1000), photo: z.string().max(5_000_000).optional() }),
+  supPay: z.object({ amount: num.positive("Enter a payment amount greater than zero"), date, note: str(200), ledgerId: z.string().optional() }),
+  name: z.object({ name: z.string().trim().min(2, "Enter a name").max(80) }),
+  design: z.object({ name: z.string().trim().min(2, "Enter a design name").max(120), description: str(1000), qty: z.number().int().positive("Enter the planned quantity"), photo: z.string().max(5_000_000).optional() }),
+  photo: z.object({ photo: z.string().max(5_000_000) }),
+  stage: z.object({ status: z.enum(["Pending", "In Progress", "On Hold"]), required: z.boolean(), supplierId: z.string().optional(), qty: num.optional(), rate: num.optional(), startDate: z.string().optional(), notes: str(500) }),
+  final: z.object({ qty: z.number().int().positive("Enter the finished quantity") }),
+  item: z.object({ name: z.string().trim().min(2, "Enter the item name").max(120), code: z.string().trim().regex(/^[A-Za-z0-9\-_.]{2,40}$/, "Use letters, numbers, - or _"), category: z.string().min(1, "Choose a category"), unit: z.string().min(1), min: num.min(0), purchaseRate: num.min(0), sellingRate: num.min(0), designNo: str(30), notes: str(500), photo: z.string().max(5_000_000).optional(), openingQty: num.min(0).optional() }),
+  move: z.object({ kind: z.enum(["in", "out"]), qty: num.positive("Enter a quantity greater than zero"), note: str(300), override: z.object({ reason: z.string().trim().min(3, "Give a reason") }).optional() }),
+  invoice: z.object({ customerId: z.string().min(1, "Choose a customer"), date, notes: str(500), items: z.array(z.object({ itemId: z.string().min(1), qty: num, rate: num, discount: num, taxId: z.string().optional() })).min(1, "Add at least one item") }),
+  confirm: z.object({ override: z.object({ reason: z.string().trim().min(3, "Give a reason") }).optional() }),
+  invPay: z.object({ amount: num.positive("Enter a payment amount greater than zero"), date, method: z.enum(["Cash", "UPI", "Bank", "Cheque"]), note: str(200) }),
+  returns: z.object({ lines: z.array(z.object({ itemId: z.string(), qty: num.min(0) })), note: str(300) }),
+  user: z.object({ name: z.string().trim().min(2, "Enter the user's name"), email: z.string().email("Enter a valid email address"), role, password: pwd }),
+  userEdit: z.object({ name: z.string().trim().min(2, "Enter the user's name"), role, active: z.boolean() }),
+  rules: z.record(z.array(role)),
+  settings: z.object({
+    taxes: z.array(z.object({ id: z.string().min(1), name: z.string(), rate: num, inclusive: z.boolean() })).optional(),
+    company: z.object({ name: z.string(), address: z.string(), phone: z.string() }).optional(),
+    units: z.array(z.string().trim().min(1)).optional(), lowStockDefault: num.optional(), allowNegativeOverride: z.boolean().optional(),
+    invoice: z.object({ prefix: z.string(), includeYear: z.boolean(), digits: num }).optional(),
+  }),
+};
+
+const strict = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, keyGenerator: (req) => String(req.body?.email ?? req.ip ?? "x").toLowerCase(), standardHeaders: true, legacyHeaders: false, message: { error: "Too many attempts. Try again in a few minutes." } });
+export const api = Router();
+
+// ---- public
+api.post("/auth/login", strict, h(async (req, res) => {
+  const b = S.login.parse(req.body);
+  const u = await auth.login(b.email, b.password);
+  setSession(res, u.id);
+  return u;
+}));
+api.post("/auth/forgot-password", strict, h(async (req) => { await auth.forgotPassword(S.email.parse(req.body).email); }));
+api.post("/auth/reset-password", strict, h(async (req) => { const b = S.reset.parse(req.body); await auth.resetPassword(b.token, b.password); }));
+api.post("/auth/logout", h(async (_req, res) => { clearSession(res); }));
+
+// ---- everything below needs a signed-in user
+api.use(requireAuth);
+api.get("/auth/me", h(async (req) => req.user));
+api.post("/auth/change-password", h(async (req) => { const b = S.change.parse(req.body); await auth.changePassword(req.user!, b.current, b.next); }));
+api.get("/files/:name", h(async (req, res) => {
+  if (!/^[A-Za-z0-9-]+\.(jpg|png|webp)$/.test(req.params.name)) fail("Not found.", 404);
+  const f = await FileDoc.findById(req.params.name);
+  if (!f) fail("Not found.", 404);
+  res.set({ "Content-Type": f!.contentType, "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff" });
+  res.send(f!.data);
+}));
+api.get("/dashboard", h(() => dashboard.get()));
+
+api.get("/customers", h(() => customers.list()));
+api.post("/customers", h((req) => customers.create(S.customer.parse(req.body), req.user!)));
+api.get("/customers/:id", h((req) => customers.get(req.params.id)));
+api.put("/customers/:id", h((req) => customers.update(req.params.id, S.customer.parse(req.body), req.user!)));
+api.delete("/customers/:id", need("customers.delete"), h((req) => customers.remove(req.params.id, req.user!)));
+
+api.get("/suppliers", h(() => suppliers.list()));
+api.post("/suppliers", h((req) => suppliers.create(S.supplier.parse(req.body), req.user!)));
+api.get("/supplier-categories", h(() => suppliers.categories()));
+api.post("/supplier-categories", need("suppliers.categories"), h((req) => suppliers.addCategory(S.name.parse(req.body).name, req.user!)));
+api.get("/suppliers/:id", h((req) => suppliers.get(req.params.id)));
+api.put("/suppliers/:id", h((req) => suppliers.update(req.params.id, S.supplier.parse(req.body), req.user!)));
+api.post("/suppliers/:id/payments", need("suppliers.pay"), h((req) => suppliers.addPayment(req.params.id, S.supPay.parse(req.body), req.user!)));
+
+api.get("/designs", h(() => designs.list()));
+api.post("/designs", need("designs.edit"), h((req) => designs.create(S.design.parse(req.body), req.user!)));
+api.get("/designs/:id", h((req) => designs.get(req.params.id)));
+api.put("/designs/:id", need("designs.edit"), h((req) => designs.update(req.params.id, S.design.parse(req.body), req.user!)));
+api.post("/designs/:id/photos", need("designs.edit"), h((req) => designs.addPhoto(req.params.id, S.photo.parse(req.body).photo, req.user!)));
+api.post("/designs/:id/stages", need("designs.edit"), h((req) => designs.addCustomStage(req.params.id, S.name.parse(req.body).name, req.user!)));
+api.put("/designs/:id/stages/:sid", need("designs.edit"), h((req) => designs.saveStage(req.params.id, req.params.sid, S.stage.parse(req.body), req.user!)));
+api.post("/designs/:id/stages/:sid/confirm", need("designs.edit"), h((req) => designs.confirmStage(req.params.id, req.params.sid, req.user!)));
+api.post("/designs/:id/stages/:sid/cancel-work", need("designs.edit"), h((req) => designs.cancelWork(req.params.id, req.params.sid, req.user!)));
+api.post("/designs/:id/final-stock", need("designs.finalize"), h((req) => designs.finalize(req.params.id, S.final.parse(req.body).qty, req.user!)));
+
+api.get("/stock", h(() => stock.list()));
+api.post("/stock", need("stock.manage"), h((req) => stock.create(S.item.parse(req.body), req.user!)));
+api.get("/stock-categories", h(() => stock.categories()));
+api.post("/stock-categories", need("stock.manage"), h((req) => stock.addCategory(S.name.parse(req.body).name, req.user!)));
+api.get("/stock-movements", h(() => stock.movements()));
+api.put("/stock/:id", need("stock.manage"), h((req) => stock.update(req.params.id, S.item.omit({ openingQty: true }).parse(req.body), req.user!)));
+api.post("/stock/:id/move", need("stock.manage"), h((req) => stock.move(req.params.id, S.move.parse(req.body), req.user!)));
+
+api.get("/invoices", h(() => invoices.list()));
+api.post("/invoices", need("billing.create"), h((req) => invoices.create(S.invoice.parse(req.body), req.user!)));
+api.get("/invoices/:id", h((req) => invoices.get(req.params.id)));
+api.put("/invoices/:id", need("billing.create"), h((req) => invoices.update(req.params.id, S.invoice.parse(req.body), req.user!)));
+api.post("/invoices/:id/confirm", need("billing.confirm"), h((req) => invoices.confirm(req.params.id, S.confirm.parse(req.body ?? {}).override, req.user!)));
+api.post("/invoices/:id/cancel", need("billing.cancel"), h((req) => invoices.cancel(req.params.id, req.user!)));
+api.post("/invoices/:id/payments", need("billing.payment"), h((req) => invoices.addPayment(req.params.id, S.invPay.parse(req.body), req.user!)));
+api.post("/invoices/:id/returns", need("billing.return"), h((req) => invoices.returnItems(req.params.id, S.returns.parse(req.body), req.user!)));
+
+api.get("/settings", h(() => settings.get()));
+api.put("/settings", need("settings.manage"), h((req) => settings.save(S.settings.parse(req.body), req.user!)));
+api.get("/access", h(() => access.get()));
+api.put("/access", need("users.manage"), h((req) => access.save(S.rules.parse(req.body), req.user!)));
+api.get("/users", need("users.manage"), h(() => users.list()));
+api.post("/users", need("users.manage"), h((req) => users.create(S.user.parse(req.body), req.user!)));
+api.put("/users/:id", need("users.manage"), h((req) => users.update(req.params.id, S.userEdit.parse(req.body), req.user!)));
+api.get("/activity", need("users.manage"), h(() => activity.list()));
+api.get("/reports/data", need("reports.view"), h(() => reports.data()));

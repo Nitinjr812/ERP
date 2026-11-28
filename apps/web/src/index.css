@@ -1,0 +1,87 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Monochrome black / white with frosted glass. Status colours stay semantic. */
+:root {
+  --bg: #f3f3f4;
+  --surface: rgba(255, 255, 255, 0.62);
+  --surface-2: rgba(0, 0, 0, 0.05);
+  --glass-strong: rgba(255, 255, 255, 0.86);
+  --border: rgba(0, 0, 0, 0.09);
+  --text: #0a0a0a;
+  --muted: #6a6a70;
+  --accent: #0a0a0a;
+  --accent-fg: #ffffff;
+  --blob: #000000;
+  --blob-opacity: 0.07;
+  --ok: #12a37a; --bad: #d9434d; --warn: #c98a12;
+  color-scheme: light;
+}
+.dark {
+  --bg: #050505;
+  --surface: rgba(255, 255, 255, 0.055);
+  --surface-2: rgba(255, 255, 255, 0.09);
+  --glass-strong: rgba(10, 10, 10, 0.82);
+  --border: rgba(255, 255, 255, 0.11);
+  --text: #fafafa;
+  --muted: #8a8a8a;
+  --accent: #ffffff;
+  --accent-fg: #000000;
+  --blob: #ffffff;
+  --blob-opacity: 0.1;
+  --ok: #3fcf9c; --bad: #ef6b73; --warn: #f2b84b;
+  color-scheme: dark;
+}
+
+@layer components {
+  .glass {
+    background: var(--surface);
+    border-color: var(--border);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+  }
+  .glass-strong {
+    background: var(--glass-strong);
+    border-color: var(--border);
+    backdrop-filter: blur(22px) saturate(140%);
+    -webkit-backdrop-filter: blur(22px) saturate(140%);
+  }
+  /* Two soft blurred blobs behind everything give the glass something to refract. */
+  .ambient { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+  .ambient::before, .ambient::after {
+    content: ""; position: absolute; border-radius: 50%;
+    background: var(--blob); opacity: var(--blob-opacity); filter: blur(100px);
+  }
+  .ambient::before { width: 340px; height: 340px; top: -90px; left: -80px; }
+  .ambient::after { width: 420px; height: 420px; top: 40%; right: -160px; }
+}
+
+html, body, #root { height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: Outfit, system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.sheet-up { animation: sheet-up 220ms cubic-bezier(.2,.8,.2,1); }
+@keyframes pop-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
+.pop-in { animation: pop-in 160ms ease-out; }
+.fade-in { animation: fade-in 160ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .sheet-up, .fade-in, .pop-in { animation: none; }
+  * { transition-duration: 0.01ms !important; }
+}
+
+@media print {
+  :root, .dark {
+    --bg: #fff; --surface: #fff; --surface-2: #f3f3f3; --border: #d0d0d0;
+    --text: #000; --muted: #444; --accent: #000; --accent-fg: #fff;
+  }
+  body { background: #fff; }
+  .glass, .glass-strong { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: #fff !important; }
+}

@@ -1,0 +1,49 @@
+import { Route, Routes } from "react-router-dom";
+import AppShell from "./layouts/AppShell";
+import PageStub from "./pages/PageStub";
+import Dashboard from "./pages/Dashboard";
+import Customers from "./pages/Customers";
+import CustomerProfile from "./pages/CustomerProfile";
+import Suppliers from "./pages/Suppliers";
+import SupplierProfile from "./pages/SupplierProfile";
+import DesignBook from "./pages/DesignBook";
+import DesignDetail from "./pages/DesignDetail";
+import Stock from "./pages/Stock";
+import Billing from "./pages/Billing";
+import InvoiceEditor from "./pages/InvoiceEditor";
+import InvoiceDetail from "./pages/InvoiceDetail";
+import Reports from "./pages/Reports";
+import Settings from "./pages/Settings";
+import Users from "./pages/Users";
+import Profile from "./pages/Profile";
+import { ForgotPassword, Login, ResetPassword } from "./pages/AuthPages";
+import { RequireAuth } from "./auth/AuthProvider";
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
+      <Route element={<RequireAuth><AppShell /></RequireAuth>}>
+        <Route index element={<Dashboard />} />
+        <Route path="customers" element={<Customers />} />
+        <Route path="customers/:id" element={<CustomerProfile />} />
+        <Route path="suppliers" element={<Suppliers />} />
+        <Route path="suppliers/:id" element={<SupplierProfile />} />
+        <Route path="designs" element={<DesignBook />} />
+        <Route path="designs/:id" element={<DesignDetail />} />
+        <Route path="stock" element={<Stock />} />
+        <Route path="billing" element={<Billing />} />
+        <Route path="billing/new" element={<InvoiceEditor />} />
+        <Route path="billing/:id" element={<InvoiceDetail />} />
+        <Route path="billing/:id/edit" element={<InvoiceEditor />} />
+        <Route path="reports" element={<Reports />} />
+        <Route path="settings" element={<Settings />} />
+        <Route path="users" element={<Users />} />
+        <Route path="profile" element={<Profile />} />
+        <Route path="*" element={<PageStub title="Page not found" phase="no phase" />} />
+      </Route>
+    </Routes>
+  );
+}
