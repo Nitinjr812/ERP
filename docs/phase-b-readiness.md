@@ -15,7 +15,7 @@ Every page talks only to `apps/web/src/api/index.ts`. Replace each function body
 | invoices | Draft = no stock change; confirm deducts once atomically; cancel restores once; returns capped at sold minus already returned; payments can't exceed balance; payment status derived; numbering from Settings (prefix, year, digits) with a unique index; tax snapshot stored on the invoice |
 | settings | Validate tax rates 0 to 100, unique units, invoice format; only `settings.manage` may write |
 | reports | Same calculations as `src/lib/reports.ts`, on the server for large data; PDF/Excel may stay client-side or move server-side |
-| uploads | Private object storage, type and size validation (images only, max 3 MB), signed URLs |
+| uploads | Photos stored in MongoDB (`files`), type, size and file-signature validation (images only, max 3 MB after the browser resizes them), served only through the signed-in `/api/files` route. Move to S3 later by replacing `storage.ts` |
 | audit | Real audit log with before/after values per change |
 | general | Request validation (Zod schemas shared in packages/shared), rate limiting, safe error messages, automated backups, tests for every rule above |
 

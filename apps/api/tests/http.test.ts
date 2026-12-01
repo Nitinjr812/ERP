@@ -137,7 +137,7 @@ test("dashboard, reports, activity, settings and stock movements all respond wit
   assert.ok((await boss.get("/stock-movements")).data.some((m: any) => m.type === "production"));
 });
 test("permissions are enforced on the server, not just hidden in the UI", { skip }, async () => {
-  const mk = await boss.post("/users", { name: "Sita Staff", email: "sita@test.local", role: "Staff", password: "Staff1234" });
+  const mk = await boss.post("/users", { name: "Sita Staff", email: "sita@test.local", role: "Staff", password: "Staff1234", branchId: (await boss.get("/branches")).data[0].id });
   assert.equal(mk.status, 200);
   const staff = browser();
   assert.equal((await staff.post("/auth/login", { email: "sita@test.local", password: "Staff1234" })).status, 200);
@@ -157,7 +157,7 @@ test("editing the permission matrix takes effect immediately for the next reques
   const rules = (await boss.get("/access")).data;
   assert.ok(Array.isArray(rules["billing.cancel"]));
   const clerk = browser();
-  await boss.post("/users", { name: "Clerk", email: "clerk@test.local", role: "Staff", password: "Clerk12345" });
+  await boss.post("/users", { name: "Clerk", email: "clerk@test.local", role: "Staff", password: "Clerk12345", branchId: (await boss.get("/branches")).data[0].id });
   await clerk.post("/auth/login", { email: "clerk@test.local", password: "Clerk12345" });
   assert.equal((await clerk.put("/access", rules)).status, 403); // only Super Admin edits permissions
   assert.equal((await clerk.post("/customers", { name: "Walk In", phone: "9000000000" })).status, 200);

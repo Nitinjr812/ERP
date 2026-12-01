@@ -12,6 +12,8 @@
     "dev:api": "npm run dev -w apps/api",
     "seed": "npm run seed -w apps/api",
     "typecheck:api": "npm run typecheck -w apps/api",
-    "test:api": "npm run test -w apps/api"
+    "test:api": "npm run test -w apps/api",
+    "backup": "npm run backup -w apps/api",
+    "restore": "npm run restore -w apps/api --"
   }
 }

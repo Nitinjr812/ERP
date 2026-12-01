@@ -3,14 +3,16 @@ import type {
   Activity, Customer, CustomerInput, CustomerRow, DashboardData, DesignInput, DesignRecord, InvoiceInput, InvoiceRow,
   LedgerRow, PayMethod, PaymentInput, ReportData, SessionUser, Settings, StageInput, StockInput, StockItem, SupplierInput,
   SupplierPayment, SupplierRow, Supplier, MovementRow, UserInput, UserRow, Role,
+  AttDay, AttEntry, AttMe, AttMonth, Branch, BranchInput, EmployeeInput, EmployeeRow,
 } from "./types";
+import { branchHeader } from "../lib/branch";
 
 async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
       method, credentials: "include",
-      headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+      headers: { ...(body !== undefined ? { "Content-Type": "application/json" } : {}), ...(branchHeader() ? { "X-Branch-Id": branchHeader() } : {}) },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
@@ -27,7 +29,7 @@ const put = <T,>(p: string, b: unknown) => req<T>("PUT", p, b);
 
 export const api = {
   auth: {
-    login: (email: string, password: string) => post<SessionUser>("/auth/login", { email, password }),
+    login: (login: string, password: string) => post<SessionUser>("/auth/login", { login, password }),
     me: () => get<SessionUser>("/auth/me"),
     logout: () => post<void>("/auth/logout"),
     forgotPassword: (email: string) => post<void>("/auth/forgot-password", { email }),
@@ -90,7 +92,27 @@ export const api = {
   users: {
     list: () => get<UserRow[]>("/users"),
     create: (v: UserInput) => post<void>("/users", v),
-    update: (id: string, v: { name: string; role: Role; active: boolean }, _byId?: string) => put<void>(`/users/${id}`, v),
+    update: (id: string, v: { name: string; role: Role; active: boolean; branchId?: string; username?: string }, _byId?: string) => put<void>(`/users/${id}`, v),
+    setPassword: (id: string, password: string) => put<void>(`/users/${id}/password`, { password }),
+  },
+  branches: {
+    list: () => get<Branch[]>("/branches"),
+    create: (v: BranchInput) => post<Branch>("/branches", v),
+    update: (id: string, v: BranchInput & { active: boolean }) => put<Branch>(`/branches/${id}`, v),
+  },
+  employees: {
+    list: () => get<EmployeeRow[]>("/employees"),
+    create: (v: EmployeeInput) => post<EmployeeRow>("/employees", v),
+    update: (id: string, v: Omit<EmployeeInput, "login"> & { active: boolean }) => put<void>(`/employees/${id}`, v),
+    setLogin: (id: string, v: { username?: string; password: string; role?: string }) => put<void>(`/employees/${id}/login`, v),
+  },
+  attendance: {
+    day: (date: string) => get<AttDay>(`/attendance?date=${date}`),
+    saveDay: (date: string, entries: AttEntry[]) => put<void>("/attendance", { date, entries }),
+    month: (month: string) => get<AttMonth>(`/attendance/month?month=${month}`),
+    me: (month: string) => get<AttMe>(`/attendance/me?month=${month}`),
+    checkIn: () => post<AttMe>("/attendance/check-in"),
+    checkOut: () => post<AttMe>("/attendance/check-out"),
   },
   access: {
     get: () => get<Record<string, Role[]>>("/access"),

@@ -4,3 +4,5 @@ dist
 .env.*
 !.env.example
 apps/api/uploads
+
+apps/api/backups

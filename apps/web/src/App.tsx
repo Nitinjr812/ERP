@@ -15,6 +15,9 @@ import InvoiceDetail from "./pages/InvoiceDetail";
 import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
 import Users from "./pages/Users";
+import Branches from "./pages/Branches";
+import Employees from "./pages/Employees";
+import Attendance from "./pages/Attendance";
 import Profile from "./pages/Profile";
 import { ForgotPassword, Login, ResetPassword } from "./pages/AuthPages";
 import { RequireAuth } from "./auth/AuthProvider";
@@ -41,6 +44,9 @@ export default function App() {
         <Route path="reports" element={<Reports />} />
         <Route path="settings" element={<Settings />} />
         <Route path="users" element={<Users />} />
+        <Route path="branches" element={<Branches />} />
+        <Route path="employees" element={<Employees />} />
+        <Route path="attendance" element={<Attendance />} />
         <Route path="profile" element={<Profile />} />
         <Route path="*" element={<PageStub title="Page not found" phase="no phase" />} />
       </Route>

@@ -56,7 +56,7 @@ export interface SupplierTxn {
 export interface Activity { id: string; user: string; text: string; at: string }
 
 export type Role = "Super Admin" | "Manager" | "Accountant" | "Stock Manager" | "Staff";
-export interface SessionUser { id: string; name: string; email: string; role: Role }
+export interface SessionUser { id: string; name: string; email?: string; username?: string; role: Role; branchId?: string; branchName?: string }
 
 export interface DashboardData {
   stats: {
@@ -118,8 +118,23 @@ export interface InvoiceInput {
 }
 
 // ---- Users, access, reports
-export type UserRow = SessionUser & { active: boolean; createdAt: string };
-export interface UserInput { name: string; email: string; role: Role; password: string }
+export type UserRow = SessionUser & { active: boolean; createdAt: string; branchName?: string };
+
+export interface Branch { id: string; name: string; code: string; city?: string; address?: string; phone?: string; active: boolean; createdAt: string }
+export interface BranchInput { name: string; code: string; city?: string; address?: string; phone?: string }
+
+export interface EmployeeRow { id: string; name: string; phone?: string; designation?: string; joinDate?: string; notes?: string; active: boolean; createdAt: string; login: { username?: string; email?: string; role: Role; active: boolean } | null }
+export interface EmployeeInput { name: string; phone?: string; designation?: string; joinDate?: string; notes?: string; login?: { username: string; password: string; role?: string } }
+
+export type AttStatus = "present" | "absent" | "half_day" | "leave";
+export interface AttRecord { status: AttStatus; inAt?: string; outAt?: string; note?: string; source?: "manager" | "self"; markedBy?: string }
+export interface AttDayRow { employeeId: string; name: string; designation?: string; phone?: string; active: boolean; record: AttRecord | null }
+export interface AttDay { date: string; today: string; rows: AttDayRow[] }
+export interface AttSummary { present: number; halfDay: number; absent: number; leave: number; payableDays: number }
+export interface AttMonth { month: string; today: string; employees: { id: string; name: string; designation?: string; active: boolean }[]; records: (AttRecord & { employeeId: string; date: string })[]; summary: (AttSummary & { employeeId: string })[] }
+export type AttMe = { linked: false } | { linked: true; employee: { id: string; name: string; designation?: string; active: boolean }; today: string; todayRecord: AttRecord | null; records: (AttRecord & { date: string })[]; summary: AttSummary };
+export interface AttEntry { employeeId: string; status: AttStatus | null; inTime?: string; outTime?: string; note?: string }
+export interface UserInput { name: string; email?: string; username?: string; role: Role; password: string; branchId?: string }
 export interface ReportData {
   customers: CustomerRow[]; suppliers: SupplierRow[];
   ledger: (LedgerRow & { supplier: string })[]; payments: (SupplierPayment & { supplier: string })[];

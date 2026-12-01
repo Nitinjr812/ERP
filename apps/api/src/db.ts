@@ -1,10 +1,11 @@
 import mongoose, { type ClientSession } from "mongoose";
-import { config } from "./config.js";
+import { config, configError } from "./config.js";
 
 let connecting: Promise<unknown> | null = null;
 /** Connects once and reuses the connection. Safe to call on every request (serverless hosts keep instances warm between requests). */
 export function connectDb() {
   mongoose.set("strictQuery", true);
+  if (configError) return Promise.reject(new Error(configError));
   if (mongoose.connection.readyState === 1) return Promise.resolve();
   if (!connecting) connecting = mongoose.connect(config.MONGODB_URI, { maxPoolSize: 5, serverSelectionTimeoutMS: 10000 }).catch((e) => { connecting = null; throw e; });
   return connecting;

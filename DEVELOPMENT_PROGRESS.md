@@ -53,10 +53,24 @@ Status legend: **Written** (code exists, not run) · **Tested** (automated test 
 | B2 Mongoose models + indexes (unique invoice no, design no, stage ledger entry, stock movement source) | Written | |
 | B2 Atomic transactions: invoice confirm/cancel/return/payment, stage save + ledger, final stock | Written | Needs a replica set (docker-compose.yml or Atlas) |
 | B3 All modules as REST endpoints matching the frontend (customers, suppliers, designs, stock, invoices, reports, users, settings) | Written | |
-| B3 Private file storage for photos (type, size and file-signature validation) | Written | Local disk; swap `storage.ts` for S3 later |
+| B3 Private file storage for photos (type, size and file-signature validation) | **Tested** | Now stored in MongoDB (`files`), not on disk, so it works on Vercel. Browser resizes photos to 1400px before upload. `npm run migrate-photos` imports old local files |
 | B4 Frontend switched from mock data to the real API | Written | Mock data removed. First Super Admin comes from `npm run seed` |
 | B2 Automated tests for critical rules: 46 tests (stock idempotency + no oversell under parallel requests, ledger de-duplication + reversal, stage order, final stock once, invoice lifecycle, payments, returns, numbering, permissions, billing math) | **Tested** | `npm run test -w apps/api`. Ran 46/46 against a real MongoDB 8.3 replica set. Also checked that breaking 4 rules on purpose makes tests fail |
-| B5 Backups, server-side PDF/Excel, production deployment | Not started | |
+| B5 Backup and restore (`npm run backup` / `restore`), photos included, counts verified, unique indexes rebuilt | **Tested** | 3 tests incl. wipe-and-restore and a mutation check |
+| B5 Server-side PDF/Excel | Not needed for now | Downloads are generated in the browser and match the on-screen filters |
+| B5 Production deployment, HTTPS, real email for password reset, S3 photo storage | Not started | Localhost only for now |
 | Service layer (invoices, stock, designs, ledger, access) run against a real database | **Tested** | Via the test suite above |
-| HTTP routes, login cookie flow, file upload, seed script, and the web app talking to the API | **Not run** | Next: run `npm run seed`, start both servers, click through every page |
+| HTTP routes, login cookie, photo upload, role checks, full business flow over real HTTP (11 tests) | **Tested** | `tests/http.test.ts` |
+| `npm run seed`, API start, Vite proxy to the API, login and dashboard on a real database | **Tested** | Run by hand in the sandbox with curl |
+| Every web call matches a server route (51 of 51) | **Tested** | Compared the web API client against `routes.ts` |
+| The web screens themselves in a real browser (layout, forms, print, PWA, phone widths) | **Not run** | No browser in my environment. You are the first to click through |
+| Web `npm run typecheck` and `npm run build` | **Tested** | Had 2 type errors in Design Book and Stock forms; fixed. Both now pass |
 | B2 fix: model typing made `tsc` fail (68 errors); fixed with `model<any>`; `npm run typecheck:api` is now clean | Tested | |
+| Vercel readiness: `src/app.ts` is the single Express entry (default export), lazy shared DB connection, `.js` import extensions, `dev.ts` for local | **Tested** | Compiled with tsc and run with plain Node (no tsx), then login, design, photo upload and download over HTTP worked |
+| Real deploy on Vercel + Atlas (`docs/deploy-vercel.md`) | **Not run** | First deploy is yours; the guide lists what to check |
+| Multi-branch: every record belongs to a branch, queries are scoped on the server automatically and refuse to run without a branch, per-branch numbering and unique codes | **Tested** | 8 isolation tests + 4 deliberate rule-breaks caught; manager cannot peek into another branch with a header |
+| Upgrade of older data into the first branch (`npm run seed`) | **Tested** | `tests/migration.test.ts` |
+| Employees with optional username login, daily attendance, monthly summary, self check-in/out (server clock) | **Tested** | `tests/attendance.test.ts` |
+| Sign in with email or username; admin can set a user's password | **Tested** | |
+| New screens: branch switcher, Branches, Employees, Attendance, Users (branch, username, password), login (email or username) | Written, typechecks, builds | Not seen in a browser. The real web API client was run against the real server (`tests/webclient.test.ts`) |
+

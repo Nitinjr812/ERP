@@ -2,13 +2,14 @@ import type { ErrorRequestHandler, Request, RequestHandler, Response } from "exp
 import jwt from "jsonwebtoken";
 import { ZodError } from "zod";
 import { config } from "./config.js";
-import { User } from "./models.js";
+import { Branch, User } from "./models.js";
+import { runInBranch } from "./context.js";
 import { can, type Role } from "./access.js";
 
 export class HttpError extends Error { constructor(public status: number, msg: string) { super(msg); } }
 export const fail = (msg: string, status = 400): never => { throw new HttpError(status, msg); };
 
-export interface Actor { id: string; name: string; email: string; role: Role }
+export interface Actor { id: string; name: string; email?: string; username?: string; role: Role; branchId?: string; branchName?: string }
 declare module "express-serve-static-core" { interface Request { user?: Actor } }
 
 const COOKIE = "erp_session";
@@ -33,9 +34,22 @@ export const requireAuth: RequestHandler = async (req, res, next) => {
     try { sub = (jwt.verify(t, config.JWT_SECRET) as { sub: string }).sub; } catch { throw new HttpError(401, "Your session expired. Please sign in again."); }
     const u = await User.findById(sub);
     if (!u || !u.active) throw new HttpError(401, "Please sign in.");
-    req.user = { id: String(u._id), name: u.name, email: u.email, role: u.role };
+    // Which branch is this request for? Staff are fixed to their own branch (anything they send is ignored).
+    // A Super Admin works in one branch at a time, chosen with the X-Branch-Id header (default: the oldest active branch).
+    let branch: any;
+    if (u.role === "Super Admin") {
+      const wanted = req.header("x-branch-id");
+      branch = wanted ? await Branch.findById(wanted).catch(() => null) : await Branch.findOne({ active: true }).sort({ createdAt: 1 });
+      if (!branch) throw new HttpError(wanted ? 400 : 409, wanted ? "That branch does not exist." : "Create a branch first.");
+    } else {
+      if (!u.branchId) throw new HttpError(403, "Your account is not assigned to a branch. Ask the administrator.");
+      branch = await Branch.findById(u.branchId).catch(() => null);
+      if (!branch) throw new HttpError(403, "Your branch could not be found. Ask the administrator.");
+    }
+    if (!branch.active) throw new HttpError(403, "This branch is switched off. Ask the administrator.");
+    req.user = { id: String(u._id), name: u.name, email: u.email, username: u.username, role: u.role, branchId: String(branch._id), branchName: branch.name };
     setSession(res, String(u._id));
-    next();
+    runInBranch(String(branch._id), () => next());
   } catch (e) { next(e); }
 };
 

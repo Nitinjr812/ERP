@@ -5,6 +5,7 @@ import { api } from "../api";
 import type { WorkStatus } from "../api/types";
 import { Badge, EmptyRow, Panel, Row, Skeleton } from "../components/ui";
 import { money, num, shortDate } from "../lib/format";
+import CheckInCard from "../components/CheckInCard";
 
 const ACTIONS = [
   { to: "/customers", label: "Add Customer", icon: UserPlus },
@@ -21,6 +22,7 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
+      <CheckInCard />
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Dashboard</h1>

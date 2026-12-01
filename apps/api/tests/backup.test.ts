@@ -28,7 +28,7 @@ test("backup, wipe, restore: same records, same dates, photos byte-for-byte, uni
 
   const before = JSON.stringify(await Customer.findById(cust).lean());
   const counts: Record<string, number> = {};
-  for (const m of Object.values(mongoose.models)) counts[m.collection.name] = await m.countDocuments();
+  for (const m of Object.values(mongoose.models)) counts[m.collection.name] = await mongoose.connection.db!.collection(m.collection.name).countDocuments(); // raw: counts every branch
   const b = await backupTo(path.join(dir, "b1"));
   assert.ok(b.counts.invoices >= 1 && b.counts.files >= 1);
 
@@ -37,7 +37,7 @@ test("backup, wipe, restore: same records, same dates, photos byte-for-byte, uni
   assert.equal(await Customer.countDocuments(), 0);
 
   await restoreFrom(path.join(dir, "b1"));
-  for (const m of Object.values(mongoose.models)) assert.equal(await m.countDocuments(), counts[m.collection.name], m.collection.name);
+  for (const m of Object.values(mongoose.models)) assert.equal(await mongoose.connection.db!.collection(m.collection.name).countDocuments(), counts[m.collection.name], m.collection.name);
   assert.equal(JSON.stringify(await Customer.findById(cust).lean()), before);
   const photo = await FileDoc.findById(photoUrl.split("/").pop());
   assert.equal(photo.contentType, "image/png");

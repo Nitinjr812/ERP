@@ -2,7 +2,8 @@ import "./env.js";
 import mongoose from "mongoose";
 import { TEST_URI } from "./env.js";
 import { setRulesCache } from "../src/access.js";
-import { Customer } from "../src/models.js";
+import { setTestBranch } from "../src/context.js";
+import { Branch, Customer } from "../src/models.js";
 import { invoices, stock } from "../src/services/inventory.js";
 import type { Actor } from "../src/http.js";
 
@@ -29,6 +30,10 @@ export async function resetDb() {
   await mongoose.connection.dropDatabase();
   setRulesCache(null);
   for (const m of Object.values(mongoose.models)) { await m.createCollection().catch(() => {}); await m.syncIndexes(); }
+  // Direct service calls in tests (outside a web request) work inside this branch.
+  const b = await Branch.create({ name: "Test Branch", nameKey: "test branch", code: "TEST", active: true, createdAt: new Date() });
+  setTestBranch(String(b._id));
+  return String(b._id);
 }
 export async function closeDb() { await mongoose.disconnect(); }
 

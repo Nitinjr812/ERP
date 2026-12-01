@@ -2,30 +2,54 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { Navigate, useLocation } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
-import type { SessionUser } from "../api/types";
+import type { Branch, SessionUser } from "../api/types";
+import { clearBranchId, setBranchId, storedBranch } from "../lib/branch";
 import { onRules, setRules } from "../lib/permissions";
 
 const IDLE_MS = 30 * 60 * 1000; // matches the server session length
-interface AuthCtx { user: SessionUser | null; login: (e: string, p: string) => Promise<void>; logout: () => void }
+interface AuthCtx {
+  user: SessionUser | null; login: (id: string, p: string) => Promise<void>; logout: () => void;
+  /** Branches this person may see (everyone for a Super Admin, just their own for staff) and the one being worked in. */
+  branches: Branch[]; branchId: string; setBranch: (id: string) => Promise<void>; reloadBranches: () => Promise<void>;
+}
 const Ctx = createContext<AuthCtx | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [ready, setReady] = useState(false);
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [branchId, setBranchIdState] = useState("");
   const [, tick] = useState(0);
   useEffect(() => onRules(() => tick((n) => n + 1)), []);
 
   // The session lives in an HTTP-only cookie, so ask the server who is signed in.
-  useEffect(() => { api.auth.me().then(setUser).catch(() => setUser(null)).finally(() => setReady(true)); }, []);
+  // The branch is chosen before the app is shown, so no page ever loads with another branch's header.
+  const chooseBranch = useCallback(async (u: SessionUser) => {
+    const list = await api.branches.list();
+    const stored = storedBranch();
+    const pick = u.role === "Super Admin"
+      ? (list.find((b) => b.id === stored && b.active) ?? list.find((b) => b.active) ?? list[0])
+      : (list.find((b) => b.id === u.branchId) ?? list[0]);
+    setBranches(list);
+    if (pick) { setBranchId(pick.id); setBranchIdState(pick.id); }
+  }, []);
+  useEffect(() => {
+    clearBranchId(); // the first request carries no branch, the server answers with its default
+    api.auth.me().then(async (u) => { await chooseBranch(u); setUser(u); }).catch(() => setUser(null)).finally(() => setReady(true));
+  }, [chooseBranch]);
   useEffect(() => { if (user) api.access.get().then(setRules).catch(() => {}); }, [user]);
 
-  const logout = useCallback(() => { api.auth.logout().catch(() => {}); qc.clear(); setUser(null); }, [qc]);
-  const login = async (email: string, password: string) => {
-    const u = await api.auth.login(email, password);
+  const logout = useCallback(() => { api.auth.logout().catch(() => {}); qc.clear(); clearBranchId(); setBranches([]); setUser(null); }, [qc]);
+  const login = async (loginId: string, password: string) => {
+    clearBranchId();
+    const u = await api.auth.login(loginId, password);
+    await chooseBranch(u);
     qc.clear();
     setUser(u);
   };
+  const setBranch = async (id: string) => { setBranchId(id); setBranchIdState(id); await qc.resetQueries(); };
+  const reloadBranches = async () => { if (user) await chooseBranch(user); };
 
   // Any 401 from the server means the session ended.
   useEffect(() => {
@@ -45,7 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user, logout]);
 
   if (!ready) return <div className="grid min-h-full place-items-center text-sm text-muted">Loading…</div>;
-  return <Ctx.Provider value={{ user, login, logout }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ user, login, logout, branches, branchId, setBranch, reloadBranches }}>{children}</Ctx.Provider>;
 }
 
 export function useAuth() {

@@ -4,7 +4,8 @@ import { z } from "zod";
 import { ROLES } from "./access.js";
 import { clearSession, fail, h, need, requireAuth, setSession } from "./http.js";
 import { FileDoc } from "./models.js";
-import { access, activity, auth, settings, users } from "./services/admin.js";
+import { access, activity, auth, branches, settings, users } from "./services/admin.js";
+import { STATUSES, attendance, employees, todayStr } from "./services/staff.js";
 import { customers, suppliers } from "./services/parties.js";
 import { designs } from "./services/designs.js";
 import { invoices, stock } from "./services/inventory.js";
@@ -19,7 +20,7 @@ const role = z.enum(ROLES);
 const pwd = z.string().min(8, "Use at least 8 characters").max(200);
 
 const S = {
-  login: z.object({ email: z.string().email("Enter a valid email address"), password: z.string().min(1).max(200) }),
+  login: z.object({ login: z.string().trim().min(2, "Enter your email or username").max(120).optional(), email: z.string().trim().max(120).optional(), password: z.string().min(1).max(200) }),
   email: z.object({ email: z.string().email("Enter a valid email address") }),
   reset: z.object({ token: z.string().min(10), password: pwd }),
   change: z.object({ current: z.string().min(1), next: pwd }),
@@ -37,8 +38,13 @@ const S = {
   confirm: z.object({ override: z.object({ reason: z.string().trim().min(3, "Give a reason") }).optional() }),
   invPay: z.object({ amount: num.positive("Enter a payment amount greater than zero"), date, method: z.enum(["Cash", "UPI", "Bank", "Cheque"]), note: str(200) }),
   returns: z.object({ lines: z.array(z.object({ itemId: z.string(), qty: num.min(0) })), note: str(300) }),
-  user: z.object({ name: z.string().trim().min(2, "Enter the user's name"), email: z.string().email("Enter a valid email address"), role, password: pwd }),
-  userEdit: z.object({ name: z.string().trim().min(2, "Enter the user's name"), role, active: z.boolean() }),
+  user: z.object({ name: z.string().trim().min(2, "Enter the user's name"), email: z.string().trim().email("Enter a valid email address").optional().or(z.literal("")), username: z.string().trim().max(30).optional(), role, password: pwd, branchId: z.string().optional() }),
+  userEdit: z.object({ name: z.string().trim().min(2, "Enter the user's name"), role, active: z.boolean(), branchId: z.string().optional(), username: z.string().trim().max(30).optional() }),
+  newPassword: z.object({ password: pwd }),
+  branch: z.object({ name: z.string().trim().min(2, "Enter the branch name").max(80), code: z.string().trim().min(2, "Enter a short branch code").max(6), city: str(80), address: str(300), phone: optPhone }),
+  employee: z.object({ name: z.string().trim().min(2, "Enter the employee's name").max(80), phone: optPhone, designation: str(80), joinDate: z.string().optional(), notes: str(500) }),
+  empLogin: z.object({ username: z.string().trim().max(30).optional(), password: pwd, role: z.string().optional() }),
+  attDay: z.object({ date: z.string().min(8), entries: z.array(z.object({ employeeId: z.string().min(1), status: z.enum(STATUSES).nullable(), inTime: z.string().optional(), outTime: z.string().optional(), note: str(200) })).min(1).max(500) }),
   rules: z.record(z.array(role)),
   settings: z.object({
     taxes: z.array(z.object({ id: z.string().min(1), name: z.string(), rate: num, inclusive: z.boolean() })).optional(),
@@ -48,13 +54,15 @@ const S = {
   }),
 };
 
-const strict = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, keyGenerator: (req) => String(req.body?.email ?? req.ip ?? "x").toLowerCase(), standardHeaders: true, legacyHeaders: false, message: { error: "Too many attempts. Try again in a few minutes." } });
+const strict = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, keyGenerator: (req) => String(req.body?.login ?? req.body?.email ?? req.ip ?? "x").toLowerCase(), standardHeaders: true, legacyHeaders: false, message: { error: "Too many attempts. Try again in a few minutes." } });
 export const api = Router();
 
 // ---- public
 api.post("/auth/login", strict, h(async (req, res) => {
   const b = S.login.parse(req.body);
-  const u = await auth.login(b.email, b.password);
+  const id = b.login ?? b.email;
+  if (!id) fail("Enter your email or username.");
+  const u = await auth.login(id!, b.password);
   setSession(res, u.id);
   return u;
 }));
@@ -124,5 +132,23 @@ api.put("/access", need("users.manage"), h((req) => access.save(S.rules.parse(re
 api.get("/users", need("users.manage"), h(() => users.list()));
 api.post("/users", need("users.manage"), h((req) => users.create(S.user.parse(req.body), req.user!)));
 api.put("/users/:id", need("users.manage"), h((req) => users.update(req.params.id, S.userEdit.parse(req.body), req.user!)));
+api.put("/users/:id/password", need("users.manage"), h(async (req) => { await users.setPassword(req.params.id, S.newPassword.parse(req.body).password, req.user!); }));
+
+api.get("/branches", h((req) => branches.list(req.user!)));
+api.post("/branches", need("branches.manage"), h((req) => branches.create(S.branch.parse(req.body), req.user!)));
+api.put("/branches/:id", need("branches.manage"), h((req) => branches.update(req.params.id, S.branch.extend({ active: z.boolean() }).parse(req.body), req.user!)));
+
+api.get("/employees", need("employees.view"), h(() => employees.list()));
+api.post("/employees", need("employees.manage"), h((req) => employees.create(S.employee.extend({ login: z.object({ username: z.string().trim().min(3, "Username needs at least 3 characters").max(30), password: pwd, role: z.string().optional() }).optional() }).parse(req.body), req.user!)));
+api.put("/employees/:id", need("employees.manage"), h((req) => employees.update(req.params.id, S.employee.extend({ active: z.boolean() }).parse(req.body), req.user!)));
+api.put("/employees/:id/login", need("employees.manage"), h((req) => employees.setLogin(req.params.id, S.empLogin.parse(req.body), req.user!)));
+
+api.get("/attendance/month", need("attendance.view"), h((req) => attendance.month(String(req.query.month ?? todayStr().slice(0, 7)))));
+api.get("/attendance/me", need("attendance.self"), h((req) => attendance.me(String(req.query.month ?? todayStr().slice(0, 7)), req.user!)));
+api.post("/attendance/check-in", need("attendance.self"), h((req) => attendance.checkIn(req.user!)));
+api.post("/attendance/check-out", need("attendance.self"), h((req) => attendance.checkOut(req.user!)));
+api.get("/attendance", need("attendance.view"), h((req) => attendance.day(String(req.query.date ?? todayStr()))));
+api.put("/attendance", need("attendance.mark"), h(async (req) => { const b = S.attDay.parse(req.body); await attendance.saveDay(b.date, b.entries, req.user!); }));
+
 api.get("/activity", need("users.manage"), h(() => activity.list()));
 api.get("/reports/data", need("reports.view"), h(() => reports.data()));

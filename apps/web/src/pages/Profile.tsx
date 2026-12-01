@@ -14,7 +14,7 @@ const schema = z.object({ current: z.string().min(1, "Enter your current passwor
 type F = z.infer<typeof schema>;
 
 export default function Profile() {
-  const { user, logout } = useAuth();
+  const { user, logout, branches } = useAuth();
   const { theme, toggle } = useTheme();
   const { register, handleSubmit, reset, formState: { errors } } = useForm<F>({ resolver: zodResolver(schema) });
   const change = useAction((v: F) => api.auth.changePassword(user!.id, v.current, v.next), { keys: [["activity"]], ok: "Password changed", done: () => reset() });
@@ -25,7 +25,8 @@ export default function Profile() {
       <Panel title="Account">
         <dl className="grid gap-3 text-sm sm:grid-cols-3">
           <div><dt className="text-xs text-muted">Name</dt><dd>{user.name}</dd></div>
-          <div><dt className="text-xs text-muted">Email</dt><dd className="truncate">{user.email}</dd></div>
+          <div><dt className="text-xs text-muted">Sign-in ID</dt><dd className="truncate">{user.email ?? user.username}</dd></div>
+          <div><dt className="text-xs text-muted">Branch</dt><dd className="truncate">{user.role === "Super Admin" ? "All branches" : (branches.find((b) => b.id === user.branchId)?.name ?? "")}</dd></div>
           <div><dt className="text-xs text-muted">Role</dt><dd><Badge tone="muted">{user.role}</Badge></dd></div>
         </dl>
         <div className="mt-4 flex flex-wrap gap-2">

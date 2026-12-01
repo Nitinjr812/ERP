@@ -1,8 +1,10 @@
 import { NavLink } from "react-router-dom";
 import clsx from "clsx";
-import { NAV } from "./nav";
+import { NAV, canSee } from "./nav";
+import { useAuth } from "../auth/AuthProvider";
 
 export default function Sidebar({ collapsed, width, onNavigate }: { collapsed: boolean; width?: string; onNavigate?: () => void }) {
+  const { user } = useAuth();
   return (
     <aside
       className="glass fixed inset-y-0 left-0 z-30 hidden flex-col border-r transition-[width] duration-200 md:flex print:!hidden"
@@ -14,7 +16,7 @@ export default function Sidebar({ collapsed, width, onNavigate }: { collapsed: b
         {!collapsed && <span className="font-display text-lg font-semibold">Design Book</span>}
       </div>
       <nav className="flex-1 space-y-1 p-3">
-        {NAV.map(({ to, label, icon: Icon, end }) => (
+        {NAV.filter((n) => canSee(n, user?.role)).map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}

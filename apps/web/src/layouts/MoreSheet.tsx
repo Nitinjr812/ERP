@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { NavLink } from "react-router-dom";
 import { Download, LogOut, Moon, Sun, UserCircle } from "lucide-react";
-import { MOBILE_MORE, byPath } from "./nav";
+import { MOBILE_MORE, byPath, canSee } from "./nav";
 import { useTheme } from "../theme/ThemeProvider";
 import { useAuth } from "../auth/AuthProvider";
 import { useInstallPrompt } from "../lib/pwa";
@@ -23,7 +23,7 @@ export default function MoreSheet({ onClose }: { onClose: () => void }) {
       <div className="glass-strong sheet-up absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-2xl border-t p-4" style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom))" }}>
         <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-border" />
         <ul className="space-y-1">
-          {MOBILE_MORE.map((to) => {
+          {MOBILE_MORE.filter((to) => canSee(byPath(to), user?.role)).map((to) => {
             const { label, icon: Icon } = byPath(to);
             return (
               <li key={to}>

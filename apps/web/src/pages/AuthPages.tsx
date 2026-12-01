@@ -28,7 +28,7 @@ function AuthLayout({ title, sub, children }: { title: string; sub: string; chil
 }
 
 const loginSchema = z.object({
-  email: z.string().email("Enter a valid email address"),
+  login: z.string().trim().min(2, "Enter your email or username"),
   password: z.string().min(6, "Password must be at least 6 characters"),
 });
 type LoginForm = z.infer<typeof loginSchema>;
@@ -46,7 +46,7 @@ export function Login() {
   if (user) return <Navigate to={from} replace />;
   const submit = handleSubmit(async (v) => {
     setError("");
-    try { await login(v.email, v.password); nav(from, { replace: true }); }
+    try { await login(v.login, v.password); nav(from, { replace: true }); }
     catch (e) { setError(e instanceof Error ? e.message : "Sign in failed. Try again."); }
   });
 
@@ -55,8 +55,8 @@ export function Login() {
       {expired && <p role="status" className="mb-4 rounded-lg border border-border px-3 py-2 text-sm">Your session expired because of inactivity. Please sign in again.</p>}
       <form onSubmit={submit} className="space-y-4" noValidate>
         <div>
-          <input className={field} type="email" autoComplete="username" placeholder="Email" {...register("email")} />
-          {errors.email && <p className="mt-1 text-xs" style={{ color: "var(--bad)" }}>{errors.email.message}</p>}
+          <input className={field} type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="Email or username" {...register("login")} />
+          {errors.login && <p className="mt-1 text-xs" style={{ color: "var(--bad)" }}>{errors.login.message}</p>}
         </div>
         <div>
           <div className="relative">

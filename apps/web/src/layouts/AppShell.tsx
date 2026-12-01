@@ -7,6 +7,7 @@ import { useTheme } from "../theme/ThemeProvider";
 import { useAuth } from "../auth/AuthProvider";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { useInstallPrompt, useOnline } from "../lib/pwa";
+import BranchSwitcher from "../components/BranchSwitcher";
 
 const KEY = "erp.sidebar.collapsed";
 const icon = "grid h-9 w-9 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-fg";
@@ -51,8 +52,10 @@ export default function AppShell() {
               ? <button type="button" onClick={() => setRail((r) => !r)} aria-label="Open menu" className={icon}><Menu size={20} /></button>
               : <button type="button" onClick={() => setPref((c) => !c)} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} className={`${icon} hidden md:grid`}>{collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}</button>}
             <span className="font-display text-lg font-semibold md:hidden">Design Book</span>
+            <div className="md:hidden"><BranchSwitcher /></div>
           </div>
           <div className="hidden items-center gap-1 md:flex">
+            <div className="mr-2"><BranchSwitcher /></div>
             <Link to="/profile" className="mr-2 text-right leading-tight">
               <span className="block text-sm font-medium">{user?.name}</span>
               <span className="block text-xs text-muted">{user?.role}</span>

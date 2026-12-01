@@ -20,11 +20,18 @@ export const DEFAULT_RULES: Record<string, Role[]> = {
   "reports.export": ["Super Admin", "Manager", "Accountant", "Stock Manager"],
   "settings.manage": ["Super Admin", "Manager"],
   "users.manage": ["Super Admin"],
+  "branches.manage": ["Super Admin"],
+  "employees.view": ["Super Admin", "Manager", "Accountant"],
+  "employees.manage": ["Super Admin", "Manager"],
+  "attendance.view": ["Super Admin", "Manager", "Accountant"],
+  "attendance.mark": ["Super Admin", "Manager"],
+  "attendance.self": ["Super Admin", "Manager", "Accountant", "Stock Manager", "Staff"],
 };
 
 let cache: Record<string, Role[]> | null = null;
 export async function getRules() {
-  if (!cache) cache = ((await Setting.findById("access"))?.data as Record<string, Role[]>) ?? structuredClone(DEFAULT_RULES);
+  // Saved rules are merged over the defaults, so permissions added in a later version work without re-saving.
+  if (!cache) cache = { ...structuredClone(DEFAULT_RULES), ...(((await Setting.findById("access"))?.data as Record<string, Role[]>) ?? {}) };
   return cache;
 }
 export const setRulesCache = (r: Record<string, Role[]> | null) => { cache = r; };

@@ -19,6 +19,12 @@ export const DEFAULT_RULES: Record<string, Role[]> = {
   "reports.export": ["Super Admin", "Manager", "Accountant", "Stock Manager"],
   "settings.manage": ["Super Admin", "Manager"],
   "users.manage": ["Super Admin"],
+  "branches.manage": ["Super Admin"],
+  "employees.view": ["Super Admin", "Manager", "Accountant"],
+  "employees.manage": ["Super Admin", "Manager"],
+  "attendance.view": ["Super Admin", "Manager", "Accountant"],
+  "attendance.mark": ["Super Admin", "Manager"],
+  "attendance.self": ["Super Admin", "Manager", "Accountant", "Stock Manager", "Staff"],
 };
 export const PERM_LABELS: Record<string, string> = {
   "customers.delete": "Delete customers", "suppliers.pay": "Record supplier payments", "suppliers.categories": "Manage supplier categories",
@@ -27,6 +33,8 @@ export const PERM_LABELS: Record<string, string> = {
   "billing.cancel": "Cancel invoices", "billing.payment": "Record invoice payments", "billing.return": "Record sales returns",
   "billing.override": "Authorize negative stock (invoice confirm)", "reports.view": "View reports", "reports.export": "Download reports",
   "settings.manage": "Change settings", "users.manage": "Manage users and permissions",
+  "branches.manage": "Create and edit branches", "employees.view": "See the employee list", "employees.manage": "Add and edit employees and their logins",
+  "attendance.view": "See everyone's attendance", "attendance.mark": "Mark attendance for employees", "attendance.self": "Check in and out for yourself",
 };
 
 // UI-level gating. The backend (Phase B) must enforce every rule again. Super Admin always has access.

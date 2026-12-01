@@ -42,7 +42,7 @@ export const designs = {
   async get(id: string) { return (await load(id)).toJSON(); },
   async create(v: any, actor: Actor) {
     const photo = await saveImage(v.photo);
-    const no = `D-${await nextSeq("design")}`;
+    const no = `D-${1000 + (await nextSeq("design"))}`; // each branch starts at D-1001
     const d = await Design.create({ no, name: v.name.trim(), description: v.description || undefined, photos: photo ? [photo] : [], status: "in_process", qty: v.qty, stages: newStages(), history: [], createdAt: new Date(), createdBy: actor.name });
     await log(d, actor, "Design created"); await d.save();
     return d.toJSON();
