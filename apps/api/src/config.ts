@@ -9,6 +9,15 @@ const schema = z.object({
   SEED_ADMIN_NAME: z.string().default("Owner"),
   SEED_ADMIN_EMAIL: z.string().optional(),
   SEED_ADMIN_PASSWORD: z.string().optional(),
+  /** How many days of NOT using the app before someone is signed out. Every use renews it. */
+  SESSION_DAYS: z.coerce.number().min(1).max(90).default(7),
+  /** Password-reset emails: all four must be set, otherwise "forgot password" is switched off and an admin sets new passwords. */
+  APP_URL: z.string().optional(),
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().default(587),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  MAIL_FROM: z.string().optional(),
 });
 const parsed = schema.safeParse(process.env);
 

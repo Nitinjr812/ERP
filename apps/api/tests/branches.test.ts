@@ -126,7 +126,8 @@ test("photos and the activity log stay inside their branch", { skip }, async () 
   const url = (await boss.get(`/designs/${ids.dA}`)).data.photos[0].replace("/api", "");
   assert.equal((await boss.get(url)).status, 200);
   boss.useBranch(B);
-  assert.equal((await boss.get(url)).status, 404);
+  assert.equal((await boss.get(url)).status, 200, "an <img> tag sends no branch header, so a Super Admin's photos must load whichever branch is open");
+  assert.equal((await mgr.get(url)).status, 404, "but staff of another branch can't open it");
   const actB = (await boss.get("/activity")).data.map((a: any) => a.text).join("|");
   boss.useBranch(A);
   const actA = (await boss.get("/activity")).data.map((a: any) => a.text).join("|");

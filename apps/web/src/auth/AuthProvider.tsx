@@ -6,7 +6,7 @@ import type { Branch, SessionUser } from "../api/types";
 import { clearBranchId, setBranchId, storedBranch } from "../lib/branch";
 import { onRules, setRules } from "../lib/permissions";
 
-const IDLE_MS = 30 * 60 * 1000; // matches the server session length
+const IDLE_MS = 7 * 24 * 60 * 60 * 1000; // signed out after 7 days without use (the server cookie has the same length and renews on every request)
 interface AuthCtx {
   user: SessionUser | null; login: (id: string, p: string) => Promise<void>; logout: () => void;
   /** Branches this person may see (everyone for a Super Admin, just their own for staff) and the one being worked in. */

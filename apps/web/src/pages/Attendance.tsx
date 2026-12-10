@@ -40,6 +40,7 @@ function Register({ canMark }: { canMark: boolean }) {
         <input className={`${inp} w-auto`} type="date" max={today} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} aria-label="Date" />
         <div className="flex flex-wrap items-center gap-1.5 text-xs">{counts.map((c) => <Badge key={c.key} tone={c.tone}>{c.label}: {c.n}</Badge>)}</div>
       </div>
+      <p className="text-xs text-muted sm:hidden">P = Present · H = Half day · A = Absent · L = Leave</p>
       {isLoading && <Skeleton className="h-48" />}
       {isError && <StateBox kind="error" text="Attendance could not be loaded." onRetry={refetch} />}
       {data && data.rows.length === 0 && <StateBox kind="empty" text="No employees yet. Add them under Employees first." />}

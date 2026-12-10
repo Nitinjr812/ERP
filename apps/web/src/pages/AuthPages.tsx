@@ -4,7 +4,8 @@ import clsx from "clsx";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Eye, EyeOff, Loader2, MailCheck } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Eye, EyeOff, Info, Loader2, MailCheck } from "lucide-react";
 import { useAuth } from "../auth/AuthProvider";
 import { api } from "../api";
 import { passwordRule } from "./Profile";
@@ -38,6 +39,7 @@ export function Login() {
   const nav = useNavigate();
   const from = (useLocation().state as { from?: string } | null)?.from ?? "/";
   const [show, setShow] = useState(false);
+  const options = useQuery({ queryKey: ["auth-options"], queryFn: api.auth.options, staleTime: 5 * 60_000 });
   const [error, setError] = useState("");
   const [expired] = useState(() => sessionStorage.getItem("erp.expired") === "1");
   useEffect(() => { sessionStorage.removeItem("erp.expired"); }, []);
@@ -69,7 +71,9 @@ export function Login() {
         </div>
         {error && <p role="alert" className="text-sm" style={{ color: "var(--bad)" }}>{error}</p>}
         <button className={btn} disabled={isSubmitting}>{isSubmitting && <Loader2 size={16} className="animate-spin" />}Sign in</button>
-        <Link to="/forgot-password" className="block text-center text-sm text-muted hover:text-fg">Forgot password?</Link>
+        {options.data?.emailReset
+          ? <Link to="/forgot-password" className="block text-center text-sm text-muted hover:text-fg">Forgot password?</Link>
+          : <p className="text-center text-xs text-muted">Forgot your password? Ask your manager or admin to set a new one for you.</p>}
       </form>
     </AuthLayout>
   );
@@ -77,16 +81,21 @@ export function Login() {
 
 export function ForgotPassword() {
   const [sent, setSent] = useState(false);
+  const options = useQuery({ queryKey: ["auth-options"], queryFn: api.auth.options, staleTime: 5 * 60_000 });
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<{ email: string }>({
     resolver: zodResolver(z.object({ email: z.string().email("Enter a valid email address") })),
   });
   return (
-    <AuthLayout title="Reset password" sub="We'll email you a link to choose a new password.">
-      {sent ? (
+    <AuthLayout title="Reset password" sub={options.data?.emailReset === false ? "Ask your manager or admin." : "We'll email you a link to choose a new password."}>
+      {options.data?.emailReset === false ? (
+        <div className="space-y-4 text-sm">
+          <p className="flex gap-2"><Info size={18} className="mt-0.5 shrink-0 text-muted" /><span>Password reset by email is not switched on here. Ask your manager (or the Super Admin) to set a new password for you. They can do it in a few seconds, and you can change it again yourself under your profile after you sign in.</span></p>
+          <Link to="/login" className={btn}>Back to sign in</Link>
+        </div>
+      ) : sent ? (
         <div className="text-center">
           <MailCheck className="mx-auto" size={32} />
           <p className="mt-3 text-sm">If an account exists for that email, a reset link is on its way.</p>
-          <p className="mt-4 text-xs text-muted">In development the reset link is printed in the API server console.</p>
           <Link to="/login" className={clsx(btn, "mt-4")}>Back to sign in</Link>
         </div>
       ) : (

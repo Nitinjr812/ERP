@@ -4,6 +4,8 @@ import { z } from "zod";
 import { ROLES } from "./access.js";
 import { clearSession, fail, h, need, requireAuth, setSession } from "./http.js";
 import { FileDoc } from "./models.js";
+import { runUnscoped } from "./context.js";
+import { mailEnabled } from "./mail.js";
 import { access, activity, auth, branches, settings, users } from "./services/admin.js";
 import { STATUSES, attendance, employees, todayStr } from "./services/staff.js";
 import { customers, suppliers } from "./services/parties.js";
@@ -66,7 +68,8 @@ api.post("/auth/login", strict, h(async (req, res) => {
   setSession(res, u.id);
   return u;
 }));
-api.post("/auth/forgot-password", strict, h(async (req) => { await auth.forgotPassword(S.email.parse(req.body).email); }));
+api.get("/auth/options", h(async () => ({ emailReset: mailEnabled() })));
+api.post("/auth/forgot-password", strict, h((req) => auth.forgotPassword(S.email.parse(req.body).email)));
 api.post("/auth/reset-password", strict, h(async (req) => { const b = S.reset.parse(req.body); await auth.resetPassword(b.token, b.password); }));
 api.post("/auth/logout", h(async (_req, res) => { clearSession(res); }));
 
@@ -76,8 +79,10 @@ api.get("/auth/me", h(async (req) => req.user));
 api.post("/auth/change-password", h(async (req) => { const b = S.change.parse(req.body); await auth.changePassword(req.user!, b.current, b.next); }));
 api.get("/files/:name", h(async (req, res) => {
   if (!/^[A-Za-z0-9-]+\.(jpg|png|webp)$/.test(req.params.name)) fail("Not found.", 404);
-  const f = await FileDoc.findById(req.params.name);
-  if (!f) fail("Not found.", 404);
+  // An <img> tag cannot send the X-Branch-Id header, so the file is looked up across branches (its name is a random id)
+  // and access is decided by branch: branch staff get their own branch's photos only, a Super Admin may open any.
+  const f = await runUnscoped(async () => FileDoc.findById(req.params.name));
+  if (!f || (req.user!.role !== "Super Admin" && f.branchId !== req.user!.branchId)) fail("Not found.", 404);
   res.set({ "Content-Type": f!.contentType, "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff" });
   res.send(f!.data);
 }));

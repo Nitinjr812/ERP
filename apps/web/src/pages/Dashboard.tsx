@@ -28,9 +28,9 @@ export default function Dashboard() {
           <h1 className="text-3xl font-semibold tracking-tight">Dashboard</h1>
           <p className="text-sm text-muted">{today}</p>
         </div>
-        <div className="flex gap-2 overflow-x-auto pb-1">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
           {ACTIONS.map(({ to, label, icon: Icon }) => (
-            <Link key={label} to={to} className="glass flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium hover:bg-surface-2">
+            <Link key={label} to={to} className="glass flex h-11 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-medium last:col-span-2 hover:bg-surface-2 sm:h-10 sm:rounded-full sm:px-4 sm:last:col-span-1">
               <Plus size={14} className="text-muted" /><Icon size={16} />{label}
             </Link>
           ))}
@@ -60,11 +60,26 @@ export default function Dashboard() {
               <h2 className="text-[15px] font-semibold">Production pipeline</h2>
               <span className="text-xs text-muted">{data.stats.inProcess} designs in process</span>
             </div>
-            <div className="flex gap-2 overflow-x-auto pb-1">
+            {/* phone: one row per stage, so all 10 are visible without sideways scrolling */}
+            <ul className="space-y-1 sm:hidden">
               {data.pipeline.map(({ stage, count }) => {
                 const max = Math.max(...data.pipeline.map((p) => p.count), 1);
                 return (
-                  <Link key={stage} to={`/designs?stage=${encodeURIComponent(stage)}`} className="group flex min-w-[78px] flex-1 flex-col items-center gap-2 rounded-xl px-1 py-2 hover:bg-surface-2">
+                  <li key={stage}>
+                    <Link to={`/designs?stage=${encodeURIComponent(stage)}`} className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-surface-2">
+                      <span className="w-[8.5rem] shrink-0 text-sm leading-tight">{stage}</span>
+                      <span className="h-2.5 flex-1 overflow-hidden rounded-full" style={{ background: "var(--border)" }}><span className="block h-full rounded-full" style={{ width: `${count ? 6 + (count / max) * 94 : 0}%`, background: "var(--accent)" }} /></span>
+                      <span className="w-8 text-right text-base font-semibold tabular-nums">{count}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="hidden gap-2 sm:grid sm:grid-cols-5 xl:grid-cols-10">
+              {data.pipeline.map(({ stage, count }) => {
+                const max = Math.max(...data.pipeline.map((p) => p.count), 1);
+                return (
+                  <Link key={stage} to={`/designs?stage=${encodeURIComponent(stage)}`} className="group flex min-w-0 flex-col items-center gap-2 rounded-xl px-1 py-2 hover:bg-surface-2">
                     <span className="text-2xl font-semibold tabular-nums">{count}</span>
                     <span className="flex h-14 w-full items-end">
                       <span className="w-full rounded-t-md" style={{ height: `${8 + (count / max) * 92}%`, background: count ? "var(--accent)" : "var(--border)", opacity: count ? 1 : 0.7 }} />

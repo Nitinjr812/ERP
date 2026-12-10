@@ -1,6 +1,8 @@
 import bcrypt from "bcryptjs";
 import crypto from "node:crypto";
 import { Activity, Branch, Employee, Setting, User } from "../models.js";
+import { runInBranch } from "../context.js";
+import { mailEnabled, sendResetMail } from "../mail.js";
 import { DEFAULT_RULES, ROLES, getRules, setRulesCache, type Role } from "../access.js";
 import { DEFAULT_SETTINGS } from "../defaults.js";
 import { fail, type Actor } from "../http.js";
@@ -37,22 +39,25 @@ export const auth = {
     }
     return session(u);
   },
+  /** Emails a reset link. When email is not set up nothing is created and the caller is told so (the screen then says to ask an admin). */
   async forgotPassword(email: string) {
+    if (!mailEnabled()) return { emailEnabled: false };
     const u = await User.findOne({ email: String(email).trim().toLowerCase() });
-    if (u && u.active) {
+    if (u && u.active && u.email) {
       const token = crypto.randomBytes(32).toString("hex");
       u.resetHash = hashToken(token); u.resetExpires = new Date(Date.now() + 30 * 60 * 1000);
       await u.save();
-      // No email service yet: the link is printed in this server's console (development).
-      console.log(`[password reset] ${u.email}: http://localhost:5173/reset-password?token=${token}`);
+      try { await sendResetMail(u.email, token); } catch (e: any) { console.error("Could not send the reset email:", e.message); }
     }
+    return { emailEnabled: true }; // same answer whether or not the account exists
   },
   async resetPassword(token: string, next: string) {
     checkPassword(next);
     const u = await User.findOne({ resetHash: hashToken(String(token)), resetExpires: { $gt: new Date() } });
     if (!u) fail("This reset link is invalid or has expired.");
     u.passwordHash = await bcrypt.hash(next, 10); u.resetHash = undefined; u.resetExpires = undefined;
-    await u.save(); await act(u.name, "Reset their password");
+    await u.save();
+    if (u.branchId) await runInBranch(String(u.branchId), () => act(u.name, "Reset their password")); // this route has no signed-in branch, so log it in the user's own branch
   },
   async changePassword(actor: Actor, current: string, next: string) {
     const u = await User.findById(actor.id);

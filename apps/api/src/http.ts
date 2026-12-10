@@ -13,11 +13,12 @@ export interface Actor { id: string; name: string; email?: string; username?: st
 declare module "express-serve-static-core" { interface Request { user?: Actor } }
 
 const COOKIE = "erp_session";
-const SESSION_MS = 30 * 60 * 1000; // idle expiry: the cookie is renewed on every request
+/** Signed out after this long without using the app (7 days by default, SESSION_DAYS). The cookie is renewed on every request, so active people stay signed in. */
+const sessionMs = () => (config.SESSION_DAYS ?? 7) * 24 * 60 * 60 * 1000;
 
 export function setSession(res: Response, userId: string) {
-  const token = jwt.sign({ sub: userId }, config.JWT_SECRET, { expiresIn: Math.floor(SESSION_MS / 1000) });
-  res.cookie(COOKIE, token, { httpOnly: true, sameSite: "lax", secure: config.NODE_ENV === "production", maxAge: SESSION_MS, path: "/" });
+  const token = jwt.sign({ sub: userId }, config.JWT_SECRET, { expiresIn: Math.floor(sessionMs() / 1000) });
+  res.cookie(COOKIE, token, { httpOnly: true, sameSite: "lax", secure: config.NODE_ENV === "production", maxAge: sessionMs(), path: "/" });
 }
 export const clearSession = (res: Response) => { res.clearCookie(COOKIE, { path: "/" }); };
 
