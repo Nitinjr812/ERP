@@ -37,7 +37,7 @@ type LoginForm = z.infer<typeof loginSchema>;
 export function Login() {
   const { login, user } = useAuth();
   const nav = useNavigate();
-  const from = (useLocation().state as { from?: string } | null)?.from ?? "/";
+  const from = (useLocation().state as { from?: string } | null)?.from ?? "/parties";
   const [show, setShow] = useState(false);
   const options = useQuery({ queryKey: ["auth-options"], queryFn: api.auth.options, staleTime: 5 * 60_000 });
   const [error, setError] = useState("");

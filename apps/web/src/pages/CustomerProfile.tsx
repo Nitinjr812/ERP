@@ -23,7 +23,7 @@ export default function CustomerProfile() {
 
   return (
     <div className="space-y-5">
-      <Link to="/customers" className="inline-flex items-center gap-1 text-sm text-muted hover:text-fg"><ArrowLeft size={16} />Customers</Link>
+      <Link to="/parties" className="inline-flex items-center gap-1 text-sm text-muted hover:text-fg"><ArrowLeft size={16} />Parties</Link>
       <header className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">{c.name}</h1>

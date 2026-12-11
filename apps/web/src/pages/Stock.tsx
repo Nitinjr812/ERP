@@ -10,6 +10,7 @@ import { useAuth } from "../auth/AuthProvider";
 import { can } from "../lib/permissions";
 import { dateTime, inputDate, money, num } from "../lib/format";
 import { Badge, Skeleton } from "../components/ui";
+import NewCategory from "../components/NewCategory";
 import { area, Avatar, bad, btnG, btnP, Field, inp, Modal, PhotoInput, StateBox } from "../components/ui/kit";
 import { useAction } from "../components/ui/toast";
 import { ReportButton, SortSelect, SummaryStrip, sortBy } from "../components/ui/report";
@@ -33,11 +34,14 @@ type F = z.infer<typeof schema>;
 function ItemForm({ initial, onClose }: { initial?: StockItem; onClose: () => void }) {
   const cats = useQuery({ queryKey: ["stock-categories"], queryFn: api.stock.categories });
   const [photo, setPhoto] = useState(initial?.photo);
+  const [newCat, setNewCat] = useState("");
   const settings = useQuery({ queryKey: ["settings"], queryFn: api.settings.get });
   const { register, handleSubmit, setValue, formState: { errors } } = useForm<F>({
     resolver: zodResolver(schema),
     defaultValues: { name: initial?.name ?? "", code: initial?.code ?? "", category: initial?.category ?? "", unit: initial?.unit ?? "pcs", min: String(initial?.min ?? 0), purchaseRate: String(initial?.purchaseRate ?? 0), sellingRate: String(initial?.sellingRate ?? 0), openingQty: "", designNo: initial?.designNo ?? "", notes: initial?.notes ?? "" },
   });
+  // choose the category that was just created, once it is really in the dropdown
+  useEffect(() => { if (newCat && cats.data?.includes(newCat)) { setValue("category", newCat, { shouldValidate: true }); setNewCat(""); } }, [newCat, cats.data, setValue]);
   useEffect(() => { if (!initial && settings.data) setValue("min", String(settings.data.lowStockDefault)); }, [initial, settings.data, setValue]);
   const save = useAction(async (v: F) => {
     const base = { name: v.name, code: v.code, category: v.category, unit: v.unit, min: Number(v.min), purchaseRate: Number(v.purchaseRate), sellingRate: Number(v.sellingRate), designNo: v.designNo || undefined, notes: v.notes || undefined, photo };
@@ -50,7 +54,7 @@ function ItemForm({ initial, onClose }: { initial?: StockItem; onClose: () => vo
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Item name" error={errors.name?.message}><input className={inp} {...register("name")} /></Field>
           <Field label="Item code (unique)" error={errors.code?.message}><input className={inp} {...register("code")} /></Field>
-          <Field label="Category" error={errors.category?.message}><select className={inp} {...register("category")}><option value="">Choose…</option>{(cats.data ?? []).map((c) => <option key={c}>{c}</option>)}</select></Field>
+          <Field label="Category" error={errors.category?.message}><select className={inp} {...register("category")}><option value="">Choose…</option>{(cats.data ?? []).map((c) => <option key={c}>{c}</option>)}</select><NewCategory kind="stock" onCreated={(n) => { setNewCat(n); void cats.refetch(); }} /></Field>
           <Field label="Unit"><select className={inp} {...register("unit")}>{(settings.data?.units ?? UNITS).map((u) => <option key={u}>{u}</option>)}</select></Field>
           <Field label="Purchase rate (₹)" error={errors.purchaseRate?.message}><input className={inp} inputMode="decimal" {...register("purchaseRate")} /></Field>
           <Field label="Selling rate (₹)" error={errors.sellingRate?.message}><input className={inp} inputMode="decimal" {...register("sellingRate")} /></Field>

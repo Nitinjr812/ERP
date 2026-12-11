@@ -1,10 +1,9 @@
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import AppShell from "./layouts/AppShell";
 import PageStub from "./pages/PageStub";
 import Dashboard from "./pages/Dashboard";
-import Customers from "./pages/Customers";
+import Parties from "./pages/Parties";
 import CustomerProfile from "./pages/CustomerProfile";
-import Suppliers from "./pages/Suppliers";
 import SupplierProfile from "./pages/SupplierProfile";
 import DesignBook from "./pages/DesignBook";
 import DesignDetail from "./pages/DesignDetail";
@@ -30,9 +29,10 @@ export default function App() {
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route element={<RequireAuth><AppShell /></RequireAuth>}>
         <Route index element={<Dashboard />} />
-        <Route path="customers" element={<Customers />} />
+        <Route path="parties" element={<Parties />} />
+        <Route path="customers" element={<Navigate to="/parties" replace />} />
         <Route path="customers/:id" element={<CustomerProfile />} />
-        <Route path="suppliers" element={<Suppliers />} />
+        <Route path="suppliers" element={<Navigate to="/parties?tab=suppliers" replace />} />
         <Route path="suppliers/:id" element={<SupplierProfile />} />
         <Route path="designs" element={<DesignBook />} />
         <Route path="designs/:id" element={<DesignDetail />} />

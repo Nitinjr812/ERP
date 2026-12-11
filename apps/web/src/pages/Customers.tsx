@@ -57,7 +57,8 @@ export function CustomerForm({ initial, onClose }: { initial?: CustomerRow; onCl
 
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 
-export default function Customers() {
+/** `embedded`: shown inside the Parties screen, which already has the page title. */
+export default function Customers({ embedded = false }: { embedded?: boolean } = {}) {
   const { data, isLoading, isError, refetch } = useQuery({ queryKey: ["customers"], queryFn: api.customers.list });
   const { user } = useAuth();
   const [q, setQ] = useState("");
@@ -77,7 +78,7 @@ export default function Customers() {
   return (
     <div className="space-y-5">
       <header className="flex items-center justify-between gap-4">
-        <div><h1 className="text-3xl font-semibold tracking-tight">Customers</h1><p className="text-sm text-muted">{all.length} in total</p></div>
+        <div>{!embedded && <h1 className="text-3xl font-semibold tracking-tight">Customers</h1>}<p className="text-sm text-muted">{all.length} {embedded ? "customers" : "in total"}</p></div>
         <button className={btnP} onClick={() => setForm("new")}><Plus size={16} />Add customer</button>
       </header>
       <SummaryStrip reportsTo="/reports?tab=customers" items={[{ label: "You will get", value: money(toGet), tone: "ok" }, { label: "Total sales", value: money(all.reduce((s, c) => s + c.totalSales, 0)) }, { label: "Customers", value: String(all.length) }]} />

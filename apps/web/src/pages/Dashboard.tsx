@@ -8,8 +8,8 @@ import { money, num, shortDate } from "../lib/format";
 import CheckInCard from "../components/CheckInCard";
 
 const ACTIONS = [
-  { to: "/customers", label: "Add Customer", icon: UserPlus },
-  { to: "/suppliers", label: "Add Supplier", icon: Truck },
+  { to: "/parties", label: "Add Customer", icon: UserPlus },
+  { to: "/parties?tab=suppliers", label: "Add Supplier", icon: Truck },
   { to: "/designs", label: "Create Design", icon: BookOpen },
   { to: "/stock", label: "Add Stock", icon: Boxes },
   { to: "/billing", label: "Create Bill", icon: Receipt },
@@ -132,7 +132,7 @@ export default function Dashboard() {
                 ))}</ul>
               )}
             </Panel>
-            <Panel title="Recent supplier transactions" to="/suppliers">
+            <Panel title="Recent supplier transactions" to="/parties?tab=suppliers">
               {data.recentSupplierTxns.length === 0 ? <EmptyRow text="No supplier work or payments yet." /> : (
                 <ul>{data.recentSupplierTxns.map((t) => (
                   <Row key={t.id} title={t.supplier} sub={`${t.designNo} · ${t.stage} · ${shortDate(t.date)}`}
@@ -145,7 +145,7 @@ export default function Dashboard() {
                 <Row key={d.id} title={`${d.no} · ${d.name}`} sub={`${num(d.qty)} units · ${shortDate(d.createdAt)}`} right={<Badge tone={d.status === "achieved" ? "ok" : "warn"}>{d.status === "achieved" ? "Achieved" : d.stage}</Badge>} />
               ))}</ul>
             </Panel>
-            <Panel title="Recent customers" to="/customers">
+            <Panel title="Recent customers" to="/parties">
               <ul>{data.recentCustomers.map((c) => (
                 <Row key={c.id} title={c.name} sub={c.city} right={<span className="text-xs text-muted">{shortDate(c.createdAt)}</span>} />
               ))}</ul>

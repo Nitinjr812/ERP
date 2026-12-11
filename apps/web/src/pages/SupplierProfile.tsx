@@ -50,7 +50,7 @@ export default function SupplierProfile() {
 
   return (
     <div className="space-y-5">
-      <Link to="/suppliers" className="inline-flex items-center gap-1 text-sm text-muted hover:text-fg"><ArrowLeft size={16} />Suppliers</Link>
+      <Link to="/parties?tab=suppliers" className="inline-flex items-center gap-1 text-sm text-muted hover:text-fg"><ArrowLeft size={16} />Parties</Link>
       <header className="flex items-start justify-between gap-4">
         <div className="flex items-center gap-4">
           <Avatar name={s.name} src={s.photo} size={56} />

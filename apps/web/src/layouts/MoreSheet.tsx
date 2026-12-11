@@ -20,14 +20,14 @@ export default function MoreSheet({ onClose }: { onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-50 md:hidden print:!hidden" role="dialog" aria-modal="true" aria-label="More">
       <div className="fade-in absolute inset-0 bg-black/50" onClick={onClose} />
-      <div className="glass-strong sheet-up absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-2xl border-t p-4" style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom))" }}>
+      <div className="glass-strong sheet-up absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-2xl border-t p-4" style={{ background: "color-mix(in srgb, var(--bg) 94%, transparent)", paddingBottom: "calc(1rem + env(safe-area-inset-bottom))" }}>
         <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-border" />
         <ul className="space-y-1">
           {MOBILE_MORE.filter((to) => canSee(byPath(to), user?.role)).map((to) => {
             const { label, icon: Icon } = byPath(to);
             return (
               <li key={to}>
-                <NavLink to={to} onClick={onClose} className={({ isActive }) => `${row} ${isActive ? "bg-surface-2 text-accent" : "text-fg"}`}>
+                <NavLink to={to} end={to === "/"} onClick={onClose} className={({ isActive }) => `${row} ${isActive ? "bg-surface-2 text-accent" : "text-fg"}`}>
                   <Icon size={20} />{to === "/users" ? "User Management" : label}
                 </NavLink>
               </li>

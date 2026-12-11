@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -11,6 +11,7 @@ import { useAuth } from "../auth/AuthProvider";
 import { can } from "../lib/permissions";
 import { money } from "../lib/format";
 import { Badge, Skeleton } from "../components/ui";
+import NewCategory from "../components/NewCategory";
 import { area, Avatar, btnG, btnP, Field, inp, Modal, PhotoInput, StateBox } from "../components/ui/kit";
 import { useAction } from "../components/ui/toast";
 import { ReportButton, SortSelect, SummaryStrip, sortBy } from "../components/ui/report";
@@ -28,10 +29,13 @@ const KEYS = [["suppliers"], ["supplier"], ["dashboard"]];
 export function SupplierForm({ initial, onClose }: { initial?: SupplierRow; onClose: () => void }) {
   const cats = useQuery({ queryKey: ["supplier-categories"], queryFn: api.suppliers.categories });
   const [photo, setPhoto] = useState(initial?.photo);
-  const { register, handleSubmit, formState: { errors } } = useForm<F>({
+  const [newCat, setNewCat] = useState("");
+  const { register, handleSubmit, setValue, formState: { errors } } = useForm<F>({
     resolver: zodResolver(schema),
     defaultValues: { name: initial?.name ?? "", phone: initial?.phone ?? "", category: initial?.category ?? "", address: initial?.address ?? "", notes: initial?.notes ?? "" },
   });
+  // choose the category that was just created, once it is really in the dropdown
+  useEffect(() => { if (newCat && cats.data?.includes(newCat)) { setValue("category", newCat, { shouldValidate: true }); setNewCat(""); } }, [newCat, cats.data, setValue]);
   const save = useAction((v: F) => (initial ? api.suppliers.update(initial.id, { ...v, photo }) : api.suppliers.create({ ...v, photo })), { keys: KEYS, ok: initial ? "Supplier updated" : "Supplier added", done: onClose });
   return (
     <Modal title={initial ? "Edit supplier" : "Add supplier"} onClose={onClose}>
@@ -42,6 +46,7 @@ export function SupplierForm({ initial, onClose }: { initial?: SupplierRow; onCl
           <Field label="Phone number" error={errors.phone?.message}><input className={inp} inputMode="tel" {...register("phone")} /></Field>
           <Field label="Category" error={errors.category?.message}>
             <select className={inp} {...register("category")}><option value="">Choose…</option>{(cats.data ?? []).map((c) => <option key={c}>{c}</option>)}</select>
+            <NewCategory kind="supplier" onCreated={(n) => { setNewCat(n); void cats.refetch(); }} />
           </Field>
         </div>
         <Field label="Address"><textarea className={area} rows={2} {...register("address")} /></Field>
@@ -70,7 +75,8 @@ function Categories({ onClose }: { onClose: () => void }) {
   );
 }
 
-export default function Suppliers() {
+/** `embedded`: shown inside the Parties screen, which already has the page title. */
+export default function Suppliers({ embedded = false }: { embedded?: boolean } = {}) {
   const { data, isLoading, isError, refetch } = useQuery({ queryKey: ["suppliers"], queryFn: api.suppliers.list });
   const cats = useQuery({ queryKey: ["supplier-categories"], queryFn: api.suppliers.categories });
   const { user } = useAuth();
@@ -88,7 +94,7 @@ export default function Suppliers() {
   return (
     <div className="space-y-5">
       <header className="flex items-center justify-between gap-4">
-        <div><h1 className="text-3xl font-semibold tracking-tight">Suppliers</h1><p className="text-sm text-muted">{all.length} in total</p></div>
+        <div>{!embedded && <h1 className="text-3xl font-semibold tracking-tight">Suppliers</h1>}<p className="text-sm text-muted">{all.length} {embedded ? "suppliers" : "in total"}</p></div>
         <div className="flex gap-2">
           {can(user?.role, "suppliers.categories") && <button className={btnG} onClick={() => setShowCats(true)}><Tags size={16} /><span className="hidden sm:inline">Categories</span></button>}
           <button className={btnP} onClick={() => setForm("new")}><Plus size={16} />Add supplier</button>

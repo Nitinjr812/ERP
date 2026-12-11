@@ -1,10 +1,11 @@
-import { NavLink } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import clsx from "clsx";
-import { NAV, canSee } from "./nav";
+import { NAV, canSee, isActiveItem } from "./nav";
 import { useAuth } from "../auth/AuthProvider";
 
 export default function Sidebar({ collapsed, width, onNavigate }: { collapsed: boolean; width?: string; onNavigate?: () => void }) {
   const { user } = useAuth();
+  const { pathname } = useLocation();
   return (
     <aside
       className="glass fixed inset-y-0 left-0 z-30 hidden flex-col border-r transition-[width] duration-200 md:flex print:!hidden"
@@ -16,18 +17,18 @@ export default function Sidebar({ collapsed, width, onNavigate }: { collapsed: b
         {!collapsed && <span className="font-display text-lg font-semibold">Design Book</span>}
       </div>
       <nav className="flex-1 space-y-1 p-3">
-        {NAV.filter((n) => canSee(n, user?.role)).map(({ to, label, icon: Icon, end }) => (
-          <NavLink
+        {NAV.filter((n) => canSee(n, user?.role)).map((item) => {
+          const { to, label, icon: Icon } = item, isActive = isActiveItem(item, pathname);
+          return (
+          <Link
             key={to}
             to={to}
-            end={end}
             aria-label={label}
+            aria-current={isActive ? "page" : undefined}
             onClick={onNavigate}
-            className={({ isActive }) =>
-              clsx("group relative flex h-10 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors", isActive ? "bg-surface-2 text-fg" : "text-muted hover:bg-surface-2 hover:text-fg")
-            }
+            className={clsx("group relative flex h-10 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors", isActive ? "bg-surface-2 text-fg" : "text-muted hover:bg-surface-2 hover:text-fg")}
           >
-            {({ isActive }) => (
+            {(
               <>
                 {isActive && <span className="absolute -left-3 h-5 w-1 rounded-r bg-accent" />}
                 <Icon size={20} className={clsx("shrink-0", isActive && "text-accent")} />
@@ -37,8 +38,9 @@ export default function Sidebar({ collapsed, width, onNavigate }: { collapsed: b
                 )}
               </>
             )}
-          </NavLink>
-        ))}
+          </Link>
+          );
+        })}
       </nav>
     </aside>
   );

@@ -11,14 +11,14 @@ export default defineConfig({
       includeAssets: ["icon.svg"],
       manifest: {
         name: "Design Book ERP", short_name: "Design Book", description: "Production, stock and billing in one place.",
-        theme_color: "#050505", background_color: "#050505", display: "standalone", start_url: "/", scope: "/",
+        theme_color: "#050505", background_color: "#050505", display: "standalone", start_url: "/parties", scope: "/",
         icons: [
           { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
           { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
           { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
         ],
       },
-      workbox: { navigateFallback: "/index.html", globPatterns: ["**/*.{js,css,html,svg,png,woff2}"] },
+      workbox: { navigateFallback: "/index.html", navigateFallbackDenylist: [/^\/api\//], globPatterns: ["**/*.{js,css,html,svg,png,woff2}"] },
     }),
   ],
   // Same-origin /api in development: the session cookie just works and no CORS is needed.
