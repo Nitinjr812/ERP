@@ -1,6 +1,6 @@
 // Sets a new password from the command line. This is how a Super Admin who forgot their password gets back in:
 //   npm run set-password -- <email or username> <new password>
-// (run on your own computer, with apps/api/.env pointing at the database you want to change)
+// (run on your own computer, with  apps/api/.env pointing at the database you want to change)
 import bcrypt from "bcryptjs";
 import { connectDb } from "./db.js";
 import { User } from "./models.js";
