@@ -20,6 +20,10 @@ export const DEFAULT_RULES: Record<string, Role[]> = {
   "settings.manage": ["Super Admin", "Manager"],
   "users.manage": ["Super Admin"],
   "branches.manage": ["Super Admin"],
+  "designs.delete": ["Super Admin", "Manager"],
+  "purchases.create": ["Super Admin", "Manager", "Accountant", "Stock Manager"],
+  "cashbook.view": ["Super Admin", "Manager", "Accountant"],
+  "cashbook.manage": ["Super Admin", "Manager", "Accountant"],
   "employees.view": ["Super Admin", "Manager", "Accountant"],
   "employees.manage": ["Super Admin", "Manager"],
   "attendance.view": ["Super Admin", "Manager", "Accountant"],
@@ -33,7 +37,8 @@ export const PERM_LABELS: Record<string, string> = {
   "billing.cancel": "Cancel invoices", "billing.payment": "Record invoice payments", "billing.return": "Record sales returns",
   "billing.override": "Authorize negative stock (invoice confirm)", "reports.view": "View reports", "reports.export": "Download reports",
   "settings.manage": "Change settings", "users.manage": "Manage users and permissions",
-  "branches.manage": "Create and edit branches", "employees.view": "See the employee list", "employees.manage": "Add and edit employees and their logins",
+  "branches.manage": "Create and edit branches", "designs.delete": "Delete a design or one of its stages", "purchases.create": "Record purchases (adds stock)",
+  "cashbook.view": "See the cash book", "cashbook.manage": "Add and edit cash book entries", "employees.view": "See the employee list", "employees.manage": "Add and edit employees and their logins",
   "attendance.view": "See everyone's attendance", "attendance.mark": "Mark attendance for employees", "attendance.self": "Check in and out for yourself",
 };
 

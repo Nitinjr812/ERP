@@ -9,7 +9,7 @@ const TZ = "Asia/Kolkata"; // attendance days follow Indian time (no daylight sa
 export const STATUSES = ["present", "absent", "half_day", "leave"] as const;
 type Status = (typeof STATUSES)[number];
 export const todayStr = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
-const validDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
+const validDate = (s: string) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false; const d = new Date(`${s}T00:00:00Z`); return !isNaN(+d) && d.toISOString().slice(0, 10) === s; };
 const monthOk = (m: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(m);
 const atTime = (date: string, hhmm: string) => {
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(hhmm)) fail("Enter times as HH:MM, for example 09:30.");

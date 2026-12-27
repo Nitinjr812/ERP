@@ -8,12 +8,52 @@ import { saveImage } from "../storage.js";
 import { act, getSettings } from "./admin.js";
 import { addCategory } from "./parties.js";
 import { applyMovement } from "./stockcore.js";
+import { postCash } from "./cashbook.js";
 
 const uid = () => crypto.randomUUID();
 
 const itemFields = (v: any, photo?: string) => ({ code: v.code.trim(), codeKey: v.code.trim().toLowerCase(), name: v.name.trim(), category: v.category, unit: v.unit, min: v.min, purchaseRate: v.purchaseRate, sellingRate: v.sellingRate, designNo: v.designNo || undefined, notes: v.notes || undefined, photo });
 
+const dayStart = (d: string) => new Date(`${d}T00:00:00+05:30`);
+const dayEnd = (d: string) => new Date(`${d}T23:59:59.999+05:30`);
+/** The words shown for a stock movement in a statement: what happened and which bill or design it belongs to. */
+const particulars = (m: any, item: any) => {
+  const n = m.note ? ` ${m.note}` : "";
+  switch (m.type) {
+    case "opening": return "Opening stock";
+    case "production": return `Made – design ${item.designNo ?? ""}`.trim();
+    case "in": return /^opening/i.test(m.note ?? "") ? "Opening stock" : `Stock added${n}`;
+    case "out": return `Stock removed${n}`;
+    case "adjustment": return `Stock correction${n}`;
+    case "sale": return `Sold – bill${n}`;
+    case "sale_cancel": return `Bill${n} cancelled`;
+    case "return": return `Sales return – bill${n}`;
+    case "purchase": return `Purchased –${n}`;
+    case "purchase_cancel": return `Purchase${n} cancelled`;
+    case "consume": return `Used in design${n}`;
+    case "consume_return": return `Returned from design${n}`;
+    default: return `${m.type}${n}`;
+  }
+};
+
 export const stock = {
+  /** One item's story: what came in, what went out (with the bill or design number), the balance after each, and what is left worth. */
+  async statement(id: string, q: { from?: string; to?: string } = {}) {
+    const item = await StockItem.findById(id);
+    if (!item) fail("Stock item not found.", 404);
+    const all = await StockMovement.find({ itemId: id }).sort({ date: 1, _id: 1 });
+    const from = q.from ? dayStart(q.from) : undefined, to = q.to ? dayEnd(q.to) : undefined;
+    const before = from ? all.filter((m: any) => m.date < from) : [];
+    const rows = all.filter((m: any) => (!from || m.date >= from) && (!to || m.date <= to));
+    const openingQty = from ? (before.length ? before[before.length - 1].balanceAfter : 0) : 0;
+    const lines = rows.map((m: any) => ({ id: String(m._id), date: m.date, type: m.type, particulars: particulars(m, item), ref: m.note, qtyIn: m.qty > 0 ? m.qty : 0, qtyOut: m.qty < 0 ? -m.qty : 0, balance: m.balanceAfter, by: m.by }));
+    return {
+      item: { id: String(item._id), code: item.code, name: item.name, category: item.category, unit: item.unit, designNo: item.designNo, photo: item.photo, notes: item.notes, purchaseRate: item.purchaseRate, sellingRate: item.sellingRate },
+      from: q.from, to: q.to, openingQty, totalIn: r2(lines.reduce((a, l) => a + l.qtyIn, 0)), totalOut: r2(lines.reduce((a, l) => a + l.qtyOut, 0)),
+      closingQty: lines.length ? lines[lines.length - 1].balance : openingQty, currentQty: item.qty,
+      valueCost: r2(item.qty * item.purchaseRate), valueSelling: r2(item.qty * item.sellingRate), lines,
+    };
+  },
   async list() { return (await StockItem.find().sort({ name: 1 })).map((i) => i.toJSON()); },
   async categories() { return (await Category.find({ kind: "stock" }).sort({ _id: 1 })).map((c) => c.name); },
   async addCategory(name: string, actor: Actor) { return addCategory("stock", name, actor); },
@@ -69,7 +109,7 @@ async function buildItems(v: any) {
     if (!(l.discount >= 0 && l.discount <= 100)) fail("Discount must be between 0 and 100.");
     const tax = l.taxId ? settings.taxes.find((t: any) => t.id === l.taxId) ?? fail("Unknown tax.") : undefined;
     const taxRate = tax?.rate ?? 0, taxInclusive = tax?.inclusive ?? false;
-    return { id: uid(), itemId: l.itemId, name: it!.name, code: it!.code, unit: it!.unit, qty: l.qty, rate: l.rate, discount: l.discount, taxId: tax?.id, taxName: tax?.name, taxRate, taxInclusive, ...calcLine({ qty: l.qty, rate: l.rate, discount: l.discount, taxRate, taxInclusive }) };
+    return { id: uid(), itemId: l.itemId, photo: it!.photo, name: it!.name, code: it!.code, unit: it!.unit, qty: l.qty, rate: l.rate, discount: l.discount, taxId: tax?.id, taxName: tax?.name, taxRate, taxInclusive, ...calcLine({ qty: l.qty, rate: l.rate, discount: l.discount, taxRate, taxInclusive }) };
   });
   return { items, ...calcTotals(items) };
 }
@@ -154,7 +194,10 @@ export const invoices = {
       const { outstanding } = netOf(inv);
       if (!(v.amount > 0)) fail("Enter a payment amount greater than zero.");
       if (v.amount > outstanding + 0.005) fail(`The amount is more than the outstanding balance (${outstanding}).`);
-      inv.payments.push({ id: uid(), amount: r2(v.amount), date: new Date(v.date), method: v.method, note: v.note || undefined });
+      const pid = uid();
+      inv.payments.push({ id: pid, amount: r2(v.amount), date: new Date(v.date), method: v.method, note: v.note || undefined });
+      const cust = await Customer.findById(inv.customerId).session(session);
+      await postCash(session, { date: new Date(v.date), type: "in", amount: v.amount, mode: v.method, party: cust?.name, partyId: inv.customerId, partyType: "customer", note: `Bill ${inv.no}`, source: "invoice-payment", sourceId: pid, by: actor.name });
       await inv.save({ session }); await act(actor, `Payment of ${v.amount} on ${inv.no}`);
     });
   },

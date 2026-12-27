@@ -20,7 +20,7 @@ export type SupplierRow = Supplier & { work: number; paid: number; outstanding: 
 
 
 export interface LedgerEntry {
-  id: string; supplierId: string; designId: string; designNo: string; stageId: string; stage: string;
+  id: string; supplierId: string; designId: string; designNo: string; stageId: string; stage: string; kind?: "purchase"; purchaseId?: string;
   date: string; qty: number; rate: number; amount: number; status: "active" | "cancelled"; notes?: string;
 }
 export type LedgerRow = LedgerEntry & { paid: number; outstanding: number };
@@ -31,10 +31,12 @@ export interface ProductionStage {
   id: string; name: string; order: number; custom: boolean; required: boolean; final: boolean;
   status: WorkStatus; supplierId?: string; qty?: number; rate?: number; amount?: number;
   startDate?: string; completedDate?: string; notes?: string; updatedBy: string; updatedAt: string;
+  photos?: string[]; materials?: { itemId: string; name: string; unit: string; qty: number }[];
 }
 export interface StageInput {
   status: Exclude<WorkStatus, "Completed">; required: boolean; supplierId?: string;
   qty?: number; rate?: number; startDate?: string; notes?: string;
+  photos?: string[]; materials?: { itemId: string; qty: number }[];
 }
 export interface HistoryEntry { id: string; at: string; by: string; text: string }
 export interface DesignRecord {
@@ -97,7 +99,7 @@ export interface Settings {
   invoice: { prefix: string; includeYear: boolean; digits: number };
 }
 export interface InvoiceItem {
-  id: string; itemId: string; name: string; code: string; unit: string; qty: number; rate: number; discount: number;
+  photo?: string; id: string; itemId: string; name: string; code: string; unit: string; qty: number; rate: number; discount: number;
   taxId?: string; taxName?: string; taxRate: number; taxInclusive: boolean;
   gross: number; discountAmt: number; taxable: number; tax: number; total: number;
 }
@@ -140,3 +142,29 @@ export interface ReportData {
   ledger: (LedgerRow & { supplier: string })[]; payments: (SupplierPayment & { supplier: string })[];
   stock: StockItem[]; movements: MovementRow[]; designs: DesignRecord[]; invoices: InvoiceRow[];
 }
+
+export interface PurchaseLine { id: string; itemId: string; name: string; code: string; unit: string; qty: number; rate: number; total: number; photo?: string }
+export interface Purchase {
+  id: string; no: string; supplierId: string; supplierName?: string; date: string; status: "confirmed" | "cancelled";
+  items: PurchaseLine[]; total: number; payments: InvoicePayment[]; paid: number; outstanding: number; notes?: string; createdBy: string; createdAt: string;
+}
+export interface PurchaseDetail extends Purchase { supplier: { id: string; name: string; phone?: string } | null }
+export interface PurchaseLineInput {
+  itemId?: string; qty: number; rate: number; photo?: string;
+  newItem?: { name: string; code?: string; category: string; unit: string; sellingRate?: number; notes?: string };
+}
+export interface PurchaseInput { supplierId: string; date: string; notes?: string; items: PurchaseLineInput[]; paid?: { amount: number; method: PayMethod } }
+
+export interface CashEntry {
+  id: string; date: string; type: "in" | "out"; amount: number; mode: string; party?: string; partyId?: string; partyType?: "customer" | "supplier"; note?: string;
+  source: string; createdBy?: string; balance: number; locked: boolean;
+}
+export interface CashBook { from: string; to: string; opening: number; totalIn: number; totalOut: number; closing: number; entries: CashEntry[] }
+export interface CashInput { type: "in" | "out"; amount: number; date: string; mode: PayMethod; party?: string; note?: string }
+
+export interface StatementLine { id: string; date: string; type: string; particulars: string; ref?: string; qtyIn: number; qtyOut: number; balance: number; by?: string }
+export interface StockStatement {
+  item: { id: string; code: string; name: string; category: string; unit: string; designNo?: string; photo?: string; notes?: string; purchaseRate: number; sellingRate: number };
+  from?: string; to?: string; openingQty: number; totalIn: number; totalOut: number; closingQty: number; currentQty: number; valueCost: number; valueSelling: number; lines: StatementLine[];
+}
+

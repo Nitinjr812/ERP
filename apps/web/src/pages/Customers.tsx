@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import type { ReactNode } from "react";
+import { ROW_CLICK, rowLink } from "../lib/rowLink";
 import { useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -58,7 +60,8 @@ export function CustomerForm({ initial, onClose }: { initial?: CustomerRow; onCl
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 
 /** `embedded`: shown inside the Parties screen, which already has the page title. */
-export default function Customers({ embedded = false }: { embedded?: boolean } = {}) {
+export default function Customers({ embedded = false, summary }: { embedded?: boolean; summary?: ReactNode } = {}) {
+  const nav = useNavigate();
   const { data, isLoading, isError, refetch } = useQuery({ queryKey: ["customers"], queryFn: api.customers.list });
   const { user } = useAuth();
   const [q, setQ] = useState("");
@@ -81,7 +84,7 @@ export default function Customers({ embedded = false }: { embedded?: boolean } =
         <div>{!embedded && <h1 className="text-3xl font-semibold tracking-tight">Customers</h1>}<p className="text-sm text-muted">{all.length} {embedded ? "customers" : "in total"}</p></div>
         <button className={btnP} onClick={() => setForm("new")}><Plus size={16} />Add customer</button>
       </header>
-      <SummaryStrip reportsTo="/reports?tab=customers" items={[{ label: "You will get", value: money(toGet), tone: "ok" }, { label: "Total sales", value: money(all.reduce((s, c) => s + c.totalSales, 0)) }, { label: "Customers", value: String(all.length) }]} />
+      {embedded ? summary : <SummaryStrip reportsTo="/reports?tab=customers" items={[{ label: "You will get", value: money(toGet), tone: "ok" }, { label: "Total sales", value: money(all.reduce((s, c) => s + c.totalSales, 0)) }, { label: "Customers", value: String(all.length) }]} />}
       <div className="flex flex-wrap items-center justify-between gap-3"><ReportButton build={build} /><SortSelect value={sort} onChange={setSort} modes={["az", "za", "high", "low", "new"]} /></div>
 
       <div className="relative">
@@ -108,7 +111,7 @@ export default function Customers({ embedded = false }: { embedded?: boolean } =
           </div>
           <ul>
             {rows.map((c) => (
-              <li key={c.id} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 border-t border-border px-5 py-3.5 first:border-t-0 md:grid-cols-[2fr_1.2fr_1fr_1fr_88px]">
+              <li key={c.id} {...rowLink(nav, `/customers/${c.id}`)} className={`grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 border-t border-border px-5 py-3.5 first:border-t-0 md:grid-cols-[2fr_1.2fr_1fr_1fr_88px] ${ROW_CLICK}`}>
                 <Link to={`/customers/${c.id}`} className="min-w-0">
                   <p className="truncate text-sm font-medium">{c.name}</p>
                   <p className="truncate text-xs text-muted">{[c.city, c.business].filter(Boolean).join(" · ") || "No details"}<span className="md:hidden"> · {c.phone}</span></p>

@@ -50,6 +50,7 @@ export function DesignForm({ initial, onClose }: { initial?: DesignRecord; onClo
 }
 
 export default function DesignBook() {
+  const suppliersQ = useQuery({ queryKey: ["suppliers"], queryFn: api.suppliers.list }); // what is still owed to suppliers, shown beside the work cost
   const { data, isLoading, isError, refetch } = useQuery({ queryKey: ["designs"], queryFn: api.designs.list });
   const { user } = useAuth();
   const [sp, setSp] = useSearchParams();
@@ -73,7 +74,7 @@ export default function DesignBook() {
   });
   const cost = (d: DesignRecord) => d.stages.reduce((s, x) => s + (x.amount ?? 0), 0);
   const rows = sortBy(filtered, sort, (d) => d.name, cost, (d) => d.createdAt);
-  const build = (): ReportTable => ({ title: `Design Book: ${tab === "achieved" ? "achieved" : "in process"} designs`, subtitle: `${rows.length} designs`, columns: ["Design", "Name", "Current stage", "Units", "Work cost", "Created"], rows: rows.map((d) => [d.no, d.name, currentStage(d).name, d.finalQty ?? d.qty, cost(d), inputDate(d.createdAt)]), moneyCols: [4], summary: [["Work cost", inr(rows.reduce((s, d) => s + cost(d), 0))]] });
+  const build = (): ReportTable => ({ title: `Design Book: ${tab === "achieved" ? "achieved" : "in process"} designs`, subtitle: `${rows.length} designs`, columns: ["Design", "Name", "Current stage", "Units", "Work cost", "Created"], rows: rows.map((d) => [d.no, d.name, currentStage(d).name, d.finalQty ?? d.qty, cost(d), inputDate(d.createdAt)]), moneyCols: [4], photos: rows.map((d) => d.photos?.[0]), summary: [["Work cost", inr(rows.reduce((s, d) => s + cost(d), 0))]] });
 
   return (
     <div className="space-y-5">
@@ -81,7 +82,7 @@ export default function DesignBook() {
         <div><h1 className="text-3xl font-semibold tracking-tight">Design Book</h1><p className="text-sm text-muted">{inProc} in process · {all.length - inProc} achieved</p></div>
         {can(user?.role, "designs.edit") && <button className={btnP} onClick={() => setAdd(true)}><Plus size={16} />Add design</button>}
       </header>
-      <SummaryStrip reportsTo="/reports?tab=designs" items={[{ label: "In process", value: String(inProc), tone: "warn" }, { label: "Achieved", value: String(all.length - inProc), tone: "ok" }, { label: "Work cost so far", value: money(all.reduce((s, d) => s + cost(d), 0)) }, { label: "Units in process", value: num(all.filter((d) => d.status === "in_process").reduce((s, d) => s + d.qty, 0)) }]} />
+      <SummaryStrip reportsTo="/reports?tab=designs" items={[{ label: "In process", value: String(inProc), tone: "warn" }, { label: "Achieved", value: String(all.length - inProc), tone: "ok" }, { label: "You will give", value: money((suppliersQ.data ?? []).reduce((s, x) => s + Math.max(0, x.outstanding), 0)), tone: "bad" }, { label: "Work cost so far", value: money(all.reduce((s, d) => s + cost(d), 0)) }, { label: "Units in process", value: num(all.filter((d) => d.status === "in_process").reduce((s, d) => s + d.qty, 0)) }]} />
       <div className="flex flex-wrap items-center justify-between gap-3"><ReportButton build={build} /><SortSelect value={sort} onChange={setSort} modes={["az", "za", "high", "new"]} /></div>
 
       <div className="glass inline-flex rounded-xl border p-1" role="tablist">

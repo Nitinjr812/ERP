@@ -1,5 +1,5 @@
 import {
-  LayoutDashboard, Users, BookOpen, Boxes, Receipt, BarChart3, Settings, UserCog, Contact, CalendarCheck, Building2,
+  Users, BookOpen, Boxes, Receipt, BarChart3, Settings, UserCog, Contact, CalendarCheck, Building2, Wallet,
   type LucideIcon,
 } from "lucide-react";
 import type { Role } from "../api/types";
@@ -17,7 +17,7 @@ export const NAV: NavItem[] = [
   { to: "/billing", label: "Billing", icon: Receipt },
   { to: "/stock", label: "Stock", icon: Boxes },
   { to: "/designs", label: "Design Book", icon: BookOpen },
-  { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
+  { to: "/cashbook", label: "Cashbook", icon: Wallet, perm: "cashbook.view" },
   { to: "/reports", label: "Reports", icon: BarChart3 },
   { to: "/employees", label: "Employees", icon: Contact, perm: "employees.view" },
   { to: "/attendance", label: "Attendance", icon: CalendarCheck },
@@ -28,6 +28,6 @@ export const NAV: NavItem[] = [
 
 /** Phone bottom bar: Parties, Billing, Stock, Design Book, then More (everything else). */
 export const MOBILE_PRIMARY = ["/parties", "/billing", "/stock", "/designs"];
-export const MOBILE_MORE = ["/", "/reports", "/employees", "/attendance", "/settings", "/branches", "/users"];
+export const MOBILE_MORE = ["/cashbook", "/reports", "/employees", "/attendance", "/settings", "/branches", "/users"];
 
 export const byPath = (to: string) => NAV.find((n) => n.to === to)!;

@@ -4,6 +4,7 @@ import type {
   LedgerRow, PayMethod, PaymentInput, ReportData, SessionUser, Settings, StageInput, StockInput, StockItem, SupplierInput,
   SupplierPayment, SupplierRow, Supplier, MovementRow, UserInput, UserRow, Role,
   AttDay, AttEntry, AttMe, AttMonth, Branch, BranchInput, EmployeeInput, EmployeeRow,
+  CashBook, CashEntry, CashInput, Purchase, PurchaseDetail, PurchaseInput, StockStatement,
 } from "./types";
 import { branchHeader } from "../lib/branch";
 
@@ -66,6 +67,21 @@ export const api = {
     cancelWork: (id: string, stageId: string) => post<void>(`/designs/${id}/stages/${stageId}/cancel-work`),
     addCustomStage: (id: string, name: string) => post<void>(`/designs/${id}/stages`, { name }),
     finalize: (id: string, qty: number) => post<void>(`/designs/${id}/final-stock`, { qty }),
+    removeStage: (id: string, stageId: string) => req<void>("DELETE", `/designs/${id}/stages/${stageId}`),
+    remove: (id: string) => req<void>("DELETE", `/designs/${id}`),
+  },
+  purchases: {
+    list: () => get<Purchase[]>("/purchases"),
+    get: (id: string) => get<PurchaseDetail>(`/purchases/${id}`),
+    create: (v: PurchaseInput) => post<Purchase>("/purchases", v),
+    addPayment: (id: string, v: { amount: number; date: string; method: string; note?: string }) => post<void>(`/purchases/${id}/payments`, v),
+    cancel: (id: string) => post<void>(`/purchases/${id}/cancel`),
+  },
+  cashbook: {
+    range: (from: string, to: string) => get<CashBook>(`/cashbook?from=${from}&to=${to}`),
+    add: (v: CashInput) => post<CashEntry>("/cashbook", v),
+    update: (id: string, v: CashInput) => put<void>(`/cashbook/${id}`, v),
+    remove: (id: string) => req<void>("DELETE", `/cashbook/${id}`),
   },
   settings: {
     get: () => get<Settings>("/settings"),
@@ -73,6 +89,7 @@ export const api = {
   },
   stock: {
     list: () => get<StockItem[]>("/stock"),
+    statement: (id: string, from?: string, to?: string) => get<StockStatement>(`/stock/${id}/statement${from || to ? `?${new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) })}` : ""}`),
     categories: () => get<string[]>("/stock-categories"),
     addCategory: (name: string) => post<string>("/stock-categories", { name }),
     create: (v: StockInput) => post<StockItem>("/stock", v),

@@ -74,6 +74,7 @@ test("the daily register: mark, change, clear; future days and bad input refused
   assert.equal((await mgr.put("/attendance", { date: D1, entries: [{ employeeId: emp.ravi, status: "present", outTime: "18:00" }] })).status, 400);
   assert.equal((await mgr.put("/attendance", { date: D1, entries: [{ employeeId: emp.ravi, status: "present", inTime: "18:00", outTime: "09:00" }] })).status, 400);
   assert.equal((await mgr.put("/attendance", { date: D1, entries: [{ employeeId: emp.ravi, status: "present", inTime: "9.30" }] })).status, 400);
+  assert.equal((await mgr.put("/attendance", { date: "2025-13-45", entries: [{ employeeId: emp.ravi, status: "present" }] })).status, 400, "a month that does not exist must be a clean 400, not a server error");
   assert.equal((await mgr.put("/attendance", { date: "2025-02-30", entries: [{ employeeId: emp.ravi, status: "present" }] })).status, 400);
   assert.equal((await mgr.put("/attendance", { date: D1, entries: [{ employeeId: "64b0000000000000000000aa", status: "present" }] })).status, 404);
 });

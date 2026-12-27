@@ -10,6 +10,7 @@ import { Badge, Row, Skeleton } from "../components/ui";
 import { btnG, btnP, Field, inp, Modal, StateBox } from "../components/ui/kit";
 import { SortSelect, sortBy } from "../components/ui/report";
 import { useAction } from "../components/ui/toast";
+import { ROW_CLICK, rowAction } from "../lib/rowLink";
 
 function UserForm({ initial, onClose }: { initial?: UserRow; onClose: () => void }) {
   const { user: me, branches, branchId: workingBranch } = useAuth();
@@ -73,7 +74,7 @@ function UsersTab() {
       {data && (
         <ul className="glass overflow-hidden rounded-2xl border">
           {rows.map((u) => (
-            <li key={u.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border px-5 py-3.5 first:border-t-0">
+            <li key={u.id} {...rowAction(() => setForm(u))} className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border px-5 py-3.5 first:border-t-0 ${ROW_CLICK}`}>
               <div className="min-w-0"><p className="truncate text-sm font-medium">{u.name}</p><p className="truncate text-xs text-muted">{[u.username && `@${u.username}`, u.email, u.role === "Super Admin" ? "All branches" : u.branchName].filter(Boolean).join(" · ")}</p></div>
               <div className="flex items-center gap-2"><Badge tone="muted">{u.role}</Badge><Badge tone={u.active ? "ok" : "bad"}>{u.active ? "Active" : "Deactivated"}</Badge>
                 <button aria-label={`New password for ${u.name}`} title="Set a new password" className="grid h-9 w-9 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-fg" onClick={() => setPw(u)}><KeyRound size={16} /></button>

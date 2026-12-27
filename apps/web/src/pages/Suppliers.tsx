@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import type { ReactNode } from "react";
+import { ROW_CLICK, rowLink } from "../lib/rowLink";
 import { useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -76,7 +78,8 @@ function Categories({ onClose }: { onClose: () => void }) {
 }
 
 /** `embedded`: shown inside the Parties screen, which already has the page title. */
-export default function Suppliers({ embedded = false }: { embedded?: boolean } = {}) {
+export default function Suppliers({ embedded = false, summary }: { embedded?: boolean; summary?: ReactNode } = {}) {
+  const nav = useNavigate();
   const { data, isLoading, isError, refetch } = useQuery({ queryKey: ["suppliers"], queryFn: api.suppliers.list });
   const cats = useQuery({ queryKey: ["supplier-categories"], queryFn: api.suppliers.categories });
   const { user } = useAuth();
@@ -89,7 +92,7 @@ export default function Suppliers({ embedded = false }: { embedded?: boolean } =
   const filtered = all.filter((s) => (!cat || s.category === cat) && `${s.name} ${s.phone}`.toLowerCase().includes(q.toLowerCase()));
   const rows = sortBy(filtered, sort, (s) => s.name, (s) => s.outstanding, (s) => s.createdAt);
   const toGive = all.reduce((s, x) => s + x.outstanding, 0);
-  const build = (): ReportTable => ({ title: "Suppliers report", subtitle: `${rows.length} suppliers`, columns: ["Supplier", "Category", "Phone", "Total work", "Paid", "Outstanding"], rows: rows.map((s) => [s.name, s.category, s.phone, s.work, s.paid, s.outstanding]), moneyCols: [3, 4, 5], summary: [["You will give", inr(toGive)]] });
+  const build = (): ReportTable => ({ title: "Suppliers report", subtitle: `${rows.length} suppliers`, columns: ["Supplier", "Category", "Phone", "Total work", "Paid", "Outstanding"], rows: rows.map((s) => [s.name, s.category, s.phone, s.work, s.paid, s.outstanding]), moneyCols: [3, 4, 5], photos: rows.map((s) => s.photo), summary: [["You will give", inr(toGive)]] });
 
   return (
     <div className="space-y-5">
@@ -100,7 +103,7 @@ export default function Suppliers({ embedded = false }: { embedded?: boolean } =
           <button className={btnP} onClick={() => setForm("new")}><Plus size={16} />Add supplier</button>
         </div>
       </header>
-      <SummaryStrip reportsTo="/reports?tab=suppliers" items={[{ label: "You will give", value: money(toGive), tone: "bad" }, { label: "Total work", value: money(all.reduce((s, x) => s + x.work, 0)) }, { label: "Paid so far", value: money(all.reduce((s, x) => s + x.paid, 0)) }]} />
+      {embedded ? summary : <SummaryStrip reportsTo="/reports?tab=suppliers" items={[{ label: "You will give", value: money(toGive), tone: "bad" }, { label: "Total work", value: money(all.reduce((s, x) => s + x.work, 0)) }, { label: "Paid so far", value: money(all.reduce((s, x) => s + x.paid, 0)) }]} />}
       <div className="flex flex-wrap items-center justify-between gap-3"><ReportButton build={build} /><SortSelect value={sort} onChange={setSort} modes={["az", "za", "high", "low", "new"]} /></div>
       <div className="grid gap-3 sm:grid-cols-[1fr_220px]">
         <div className="relative"><Search size={16} className="absolute left-3 top-3.5 text-muted" />
@@ -116,7 +119,7 @@ export default function Suppliers({ embedded = false }: { embedded?: boolean } =
       {rows.length > 0 && (
         <ul className="glass overflow-hidden rounded-2xl border">
           {rows.map((s) => (
-            <li key={s.id} className="flex items-center gap-3 border-t border-border px-5 py-3.5 first:border-t-0">
+            <li key={s.id} {...rowLink(nav, `/suppliers/${s.id}`)} className={`flex items-center gap-3 border-t border-border px-5 py-3.5 first:border-t-0 ${ROW_CLICK}`}>
               <Link to={`/suppliers/${s.id}`} className="flex min-w-0 flex-1 items-center gap-3">
                 <Avatar name={s.name} src={s.photo} />
                 <span className="min-w-0"><span className="block truncate text-sm font-medium">{s.name}</span><span className="block truncate text-xs text-muted">{s.category} · {s.phone}</span></span>

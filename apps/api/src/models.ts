@@ -8,9 +8,10 @@ const sch = (def: SchemaDefinition) => new Schema<any>(def, { versionKey: false,
 const tsch = (def: SchemaDefinition) => { const s = sch(def); s.plugin(tenant); return s; };
 const sub = (def: SchemaDefinition) => new Schema<any>(def, { _id: false, id: false, versionKey: false });
 
-const Stage = sub({ id: String, name: String, order: Number, custom: Boolean, required: Boolean, final: Boolean, status: String, supplierId: String, qty: Number, rate: Number, amount: Number, startDate: Date, completedDate: Date, notes: String, updatedBy: String, updatedAt: Date });
+const Mat = sub({ itemId: String, name: String, unit: String, qty: Number });
+const Stage = sub({ photos: [String], materials: [Mat], matRev: Number, id: String, name: String, order: Number, custom: Boolean, required: Boolean, final: Boolean, status: String, supplierId: String, qty: Number, rate: Number, amount: Number, startDate: Date, completedDate: Date, notes: String, updatedBy: String, updatedAt: Date });
 const Hist = sub({ id: String, at: Date, by: String, text: String });
-const InvItem = sub({ id: String, itemId: String, name: String, code: String, unit: String, qty: Number, rate: Number, discount: Number, taxId: String, taxName: String, taxRate: Number, taxInclusive: Boolean, gross: Number, discountAmt: Number, taxable: Number, tax: Number, total: Number });
+const InvItem = sub({ photo: String, id: String, itemId: String, name: String, code: String, unit: String, qty: Number, rate: Number, discount: Number, taxId: String, taxName: String, taxRate: Number, taxInclusive: Boolean, gross: Number, discountAmt: Number, taxable: Number, tax: Number, total: Number });
 const Pay = sub({ id: String, amount: Number, date: Date, method: String, note: String });
 const RetLine = sub({ itemId: String, name: String, qty: Number, value: Number });
 const Ret = sub({ id: String, date: Date, by: String, note: String, lines: [RetLine], value: Number });
@@ -27,9 +28,9 @@ const des = tsch({ no: String, name: String, description: String, photos: [Strin
 des.index({ branchId: 1, no: 1 }, { unique: true });
 export const Design = model<any>("Design", des);
 
-const led = tsch({ supplierId: { type: String, index: true }, designId: String, designNo: String, stageId: { type: String, unique: true }, stage: String, date: Date, qty: Number, rate: Number, amount: Number, status: String, notes: String });
+const led = tsch({ supplierId: { type: String, index: true }, designId: String, designNo: String, stageId: { type: String, unique: true }, stage: String, kind: String, purchaseId: String, date: Date, qty: Number, rate: Number, amount: Number, status: String, notes: String });
 export const Ledger = model<any>("Ledger", led);
-export const SupplierPayment = model<any>("SupplierPayment", tsch({ supplierId: { type: String, index: true }, amount: Number, date: Date, note: String, ledgerId: String }));
+export const SupplierPayment = model<any>("SupplierPayment", tsch({ supplierId: { type: String, index: true }, amount: Number, date: Date, method: String, note: String, ledgerId: String }));
 
 const itm = tsch({ code: String, codeKey: String, name: String, category: String, qty: Number, unit: String, min: Number, purchaseRate: Number, sellingRate: Number, designNo: String, photo: String, notes: String, createdAt: Date });
 itm.index({ branchId: 1, codeKey: 1 }, { unique: true });
@@ -42,6 +43,17 @@ export const StockMovement = model<any>("StockMovement", mv);
 const invc = tsch({ no: String, customerId: { type: String, index: true }, date: Date, status: { type: String, index: true }, items: [InvItem], subtotal: Number, discountTotal: Number, taxTotal: Number, total: Number, payments: [Pay], returns: [Ret], notes: String, createdBy: String, confirmedAt: Date, cancelledAt: Date, override: sub({ by: String, reason: String }) });
 invc.index({ branchId: 1, no: 1 }, { unique: true });
 export const Invoice = model<any>("Invoice", invc);
+
+const PItem = sub({ id: String, itemId: String, name: String, code: String, unit: String, qty: Number, rate: Number, total: Number, photo: String });
+const pur = tsch({ no: String, supplierId: { type: String, index: true }, date: Date, status: String, items: [PItem], total: Number, payments: [Pay], notes: String, createdBy: String, createdAt: Date, cancelledAt: Date });
+pur.index({ branchId: 1, no: 1 }, { unique: true });
+export const Purchase = model<any>("Purchase", pur);
+
+/** Cash book: money in and out. Payments on bills, purchases and supplier work post here by themselves; other entries are typed in. */
+const cash = tsch({ date: Date, type: String, amount: Number, mode: String, party: String, partyId: String, partyType: String, note: String, source: String, sourceId: String, createdBy: String, createdAt: Date });
+cash.index({ branchId: 1, source: 1, sourceId: 1 }, { unique: true, partialFilterExpression: { sourceId: { $type: "string" } } }); // a payment can only be posted once
+cash.index({ branchId: 1, date: -1 });
+export const CashEntry = model<any>("CashEntry", cash);
 
 export const Counter = model<any>("Counter", new Schema<any>({ _id: String, seq: Number }, { versionKey: false }));
 export const Setting = model<any>("Setting", new Schema<any>({ _id: String, data: Schema.Types.Mixed }, { versionKey: false }));

@@ -43,7 +43,7 @@ export default function Reports() {
   const build = (): ReportTable => ({
     title: `${TABS.find(([k]) => k === tab)![1]} report: ${def.label}`,
     subtitle: [from || to ? `Period: ${from || "start"} to ${to || "today"}` : "All dates", cat ? `${built?.catLabel ?? "Category"}: ${cat}` : "", q ? `Search: ${q}` : ""].filter(Boolean).join(" · "),
-    columns: built!.columns, rows: rows.map((r) => r.cells), moneyCols: built!.money,
+    columns: built!.columns, rows: rows.map((r) => r.cells), moneyCols: built!.money, photos: rows.map((r) => r.photo),
     summary: [["Rows", String(rows.length)], ...totals.map(([i, v]) => [`Total ${built!.columns[i]}`, inr(v)] as [string, string])],
   });
 

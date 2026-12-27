@@ -18,7 +18,7 @@ export default defineConfig({
           { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
         ],
       },
-      workbox: { navigateFallback: "/index.html", navigateFallbackDenylist: [/^\/api\//], globPatterns: ["**/*.{js,css,html,svg,png,woff2}"] },
+      workbox: { navigateFallback: "/index.html", navigateFallbackDenylist: [/^\/api\//], globIgnores: ["**/exceljs*.js"], globPatterns: ["**/*.{js,css,html,svg,png,woff2}"] },
     }),
   ],
   // Same-origin /api in development: the session cookie just works and no CORS is needed.

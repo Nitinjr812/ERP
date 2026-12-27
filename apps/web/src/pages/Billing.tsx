@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import PurchaseList from "../components/PurchaseList";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, Search } from "lucide-react";
 import { api } from "../api";
@@ -20,6 +21,8 @@ export default function Billing() {
   const customers = useQuery({ queryKey: ["customers"], queryFn: api.customers.list });
   const { user } = useAuth();
   const nav = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") === "purchases" ? "purchases" : "sales";
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
   const [cust, setCust] = useState("");
@@ -36,9 +39,14 @@ export default function Billing() {
   return (
     <div className="space-y-5">
       <header className="flex items-center justify-between gap-4">
-        <div><h1 className="text-3xl font-semibold tracking-tight">Billing</h1><p className="text-sm text-muted">{all.length} invoices</p></div>
-        {can(user?.role, "billing.create") && <button className={btnP} onClick={() => nav("/billing/new")}><Plus size={16} />Create bill</button>}
+        <div><h1 className="text-3xl font-semibold tracking-tight">Billing</h1><p className="text-sm text-muted">{tab === "purchases" ? "Goods you bought. Stock goes up by itself." : `${all.length} invoices`}</p></div>
+        {tab === "sales" && can(user?.role, "billing.create") && <button className={btnP} onClick={() => nav("/billing/new")}><Plus size={16} />Create bill</button>}
+        {tab === "purchases" && can(user?.role, "purchases.create") && <button className={btnP} onClick={() => nav("/billing/purchase/new")}><Plus size={16} />Add purchase</button>}
       </header>
+      <div className="glass inline-flex rounded-xl border p-1" role="tablist" aria-label="Billing">
+        {([["sales", "Sales bills"], ["purchases", "Purchases"]] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setParams(k === "sales" ? {} : { tab: k }, { replace: true })} className={`h-10 rounded-lg px-5 text-sm font-medium ${tab === k ? "bg-accent text-accent-fg" : "text-muted"}`}>{l}</button>)}
+      </div>
+      {tab === "purchases" ? <PurchaseList /> : <>
       <SummaryStrip reportsTo="/reports?tab=sales" items={[{ label: "Total billed", value: money(billed) }, { label: "Received", value: money(received), tone: "ok" }, { label: "Pending", value: money(pending), tone: "warn" }]} />
       <div className="flex flex-wrap items-center justify-between gap-3"><ReportButton build={build} /><SortSelect value={sort} onChange={setSort} modes={["az", "za", "high", "low", "new"]} /></div>
       <div className="grid gap-3 md:grid-cols-[1fr_200px_220px]">
@@ -68,6 +76,7 @@ export default function Billing() {
           ))}
         </ul>
       )}
+      </>}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { Design, Ledger, StockItem, nextSeq } from "../models.js";
+import { sum } from "../calc.js";
 import { tx } from "../db.js";
 import { r2 } from "../calc.js";
 import { fail, type Actor } from "../http.js";
@@ -21,6 +22,31 @@ const log = (d: any, actor: Actor, text: string) => {
   d.history.unshift({ id: uid(), at: new Date(), by: actor.name, text });
   return act(actor, `${d.no}: ${text}`);
 };
+/**
+ * Stock a stage uses up (grey fabric, lace ...). Saving the stage takes the difference from stock, or gives it back.
+ * Every change has its own revision number, so repeating a request can never take stock twice.
+ */
+async function syncMaterials(d: any, s: any, wanted: { itemId: string; qty: number }[], actor: Actor, session: any) {
+  const want = new Map<string, number>();
+  for (const m of wanted) want.set(m.itemId, r2((want.get(m.itemId) ?? 0) + m.qty));
+  const have = new Map<string, number>((s.materials ?? []).map((m: any) => [m.itemId, m.qty]));
+  const ids = [...new Set([...want.keys(), ...have.keys()])];
+  const items = new Map((await StockItem.find({ _id: { $in: ids } }).session(session)).map((i: any) => [String(i._id), i]));
+  const rev = (s.matRev ?? 0) + 1;
+  let changed = false;
+  for (const id of ids) {
+    const delta = r2((want.get(id) ?? 0) - (have.get(id) ?? 0));
+    if (!delta) continue;
+    if (!items.get(id)) fail("A stock item you chose no longer exists.", 404);
+    changed = true;
+    await applyMovement(session, id, delta > 0 ? "consume" : "consume_return", -delta, "stage", `${s.id}#${rev}`, { note: `${d.no} – ${s.name}`, by: actor.name });
+  }
+  if (changed) {
+    s.matRev = rev;
+    s.materials = [...want].map(([itemId, qty]) => ({ itemId, qty, name: items.get(itemId)!.name, unit: items.get(itemId)!.unit }));
+  }
+  return changed;
+}
 const editable = (d: any) => { if (d.status === "achieved") fail("Achieved designs can't be edited."); };
 
 /** One ledger entry per stage (unique index on stageId). Saving again updates it, clearing it reverses it. */
@@ -58,6 +84,8 @@ export const designs = {
     d.photos.push((await saveImage(photo))!); await log(d, actor, "Added a photo"); await d.save();
   },
   async saveStage(id: string, stageId: string, v: any, actor: Actor) {
+    if (v.photos && v.photos.length > 3) fail("A stage can have up to 3 photos.");
+    const photos = v.photos ? ((await Promise.all(v.photos.map((p: string) => saveImage(p)))).filter(Boolean) as string[]) : undefined; // saved before the transaction
     return tx(async (session) => {
       const d = await load(id, session); editable(d);
       const s = d.stages.find((x: any) => x.id === stageId);
@@ -67,6 +95,8 @@ export const designs = {
       if (v.rate !== undefined && v.rate < 0) fail("Rate can't be negative.");
       const status = s.status === "Completed" ? "Completed" : v.status; // completion needs explicit confirmation
       s.set({ required: v.required, status, supplierId: v.supplierId || undefined, qty: v.qty, rate: v.rate, startDate: v.startDate ? new Date(v.startDate) : status === "In Progress" ? new Date() : undefined, notes: v.notes, updatedBy: actor.name, updatedAt: new Date() });
+      if (photos) s.photos = photos;
+      if (v.materials) await syncMaterials(d, s, v.materials, actor, session);
       await syncLedger(d, s, session);
       await log(d, actor, `Updated ${s.name}`); await d.save({ session });
     });
@@ -104,6 +134,33 @@ export const designs = {
     d.stages.forEach((x: any, i: number) => { x.order = i; });
     await log(d, actor, `Added custom stage ${n}`); await d.save();
   },
+  /** Takes a stage out of this design: its supplier cost is reversed (the history stays) and the stock it used goes back. */
+  async removeStage(id: string, stageId: string, actor: Actor) {
+    return tx(async (session) => {
+      const d = await load(id, session); editable(d);
+      const idx = d.stages.findIndex((x: any) => x.id === stageId);
+      if (idx < 0) fail("Stage not found.", 404);
+      const s = d.stages[idx];
+      if (s.final) fail("The Stock stage can't be deleted.");
+      await syncMaterials(d, s, [], actor, session);
+      await Ledger.updateOne({ stageId: s.id, status: "active" }, { $set: { status: "cancelled" } }, { session });
+      const name = s.name;
+      d.stages.splice(idx, 1);
+      d.stages.forEach((x: any, i: number) => { x.order = i; });
+      await log(d, actor, `Deleted stage ${name}`); await d.save({ session });
+    });
+  },
+  /** Deletes a design that is not in stock yet: all its supplier costs are reversed and the stock its stages used goes back. */
+  async remove(id: string, actor: Actor) {
+    return tx(async (session) => {
+      const d = await load(id, session);
+      if (d.status === "achieved") fail("This design is already in stock, so it can't be deleted. Adjust the stock instead.", 409);
+      for (const s of d.stages) await syncMaterials(d, s, [], actor, session);
+      await Ledger.updateMany({ designId: String(d._id), status: "active" }, { $set: { status: "cancelled" } }, { session });
+      await Design.deleteOne({ _id: d._id }, { session });
+      await act(actor, `Deleted design ${d.no} (${d.name})`);
+    });
+  },
   /** Once only: creates the stock item and its production movement, then marks the design Achieved. */
   async finalize(id: string, qty: number, actor: Actor) {
     return tx(async (session) => {
@@ -112,7 +169,8 @@ export const designs = {
       if (!isReady(d)) fail("Complete all required stages before final stock entry.");
       if (!Number.isInteger(qty) || qty <= 0) fail("Enter the finished quantity as a whole number.");
       const code = `DSN-${d.no.slice(2)}`;
-      const [item] = await StockItem.create([{ code, codeKey: code.toLowerCase(), name: d.name, category: "Finished Goods", qty: 0, unit: "pcs", min: 0, purchaseRate: 0, sellingRate: 0, designNo: d.no, createdAt: new Date() }], { session });
+      const cost = r2(sum(d.stages.map((x: any) => x.amount ?? 0))); // what the suppliers charged for this design
+      const [item] = await StockItem.create([{ code, codeKey: code.toLowerCase(), name: d.name, category: "Finished Goods", qty: 0, unit: "pcs", min: 0, purchaseRate: r2(cost / qty), sellingRate: 0, designNo: d.no, photo: d.photos?.[0], notes: d.description || undefined, createdAt: new Date() }], { session });
       await applyMovement(session, String(item._id), "production", qty, "design", String(d._id), { note: `Final stock for ${d.no}`, by: actor.name });
       const fin = d.stages[d.stages.length - 1];
       fin.set({ status: "Completed", completedDate: new Date(), updatedBy: actor.name, updatedAt: new Date() });

@@ -1,6 +1,10 @@
+import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { Truck, Users } from "lucide-react";
+import { api } from "../api";
 import CheckInCard from "../components/CheckInCard";
+import { SummaryStrip } from "../components/ui/report";
+import { money } from "../lib/format";
 import Customers from "./Customers";
 import Suppliers from "./Suppliers";
 
@@ -8,7 +12,15 @@ import Suppliers from "./Suppliers";
 export default function Parties() {
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") === "suppliers" ? "suppliers" : "customers";
+  const customers = useQuery({ queryKey: ["customers"], queryFn: api.customers.list });
+  const suppliers = useQuery({ queryKey: ["suppliers"], queryFn: api.suppliers.list });
+  // Like a khata book: a customer who owes us, or a supplier we paid in advance, is "you will get"; a supplier we owe, or a customer who paid in advance, is "you will give".
+  const pos = (n: number) => Math.max(0, n), neg = (n: number) => Math.max(0, -n);
+  const toGet = (customers.data ?? []).reduce((s, c) => s + pos(c.outstanding), 0) + (suppliers.data ?? []).reduce((s, x) => s + neg(x.outstanding), 0);
+  const toGive = (suppliers.data ?? []).reduce((s, x) => s + pos(x.outstanding), 0) + (customers.data ?? []).reduce((s, c) => s + neg(c.outstanding), 0);
   const tabs = [["customers", "Customers", Users], ["suppliers", "Suppliers", Truck]] as const;
+  // Both totals stay on screen in either tab, like the top of a khata book.
+  const summary = <SummaryStrip reportsTo={`/reports?tab=${tab}`} items={[{ label: "You will give", value: money(toGive), tone: "bad" }, { label: "You will get", value: money(toGet), tone: "ok" }]} />;
   return (
     <div className="space-y-5">
       <CheckInCard />
@@ -24,7 +36,7 @@ export default function Parties() {
           </button>
         ))}
       </div>
-      {tab === "customers" ? <Customers embedded /> : <Suppliers embedded />}
+      {tab === "customers" ? <Customers embedded summary={summary} /> : <Suppliers embedded summary={summary} />}
     </div>
   );
 }

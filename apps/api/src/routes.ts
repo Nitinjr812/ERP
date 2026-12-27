@@ -8,6 +8,8 @@ import { runUnscoped } from "./context.js";
 import { mailEnabled } from "./mail.js";
 import { access, activity, auth, branches, settings, users } from "./services/admin.js";
 import { STATUSES, attendance, employees, todayStr } from "./services/staff.js";
+import { purchases } from "./services/purchases.js";
+import { cashbook } from "./services/cashbook.js";
 import { customers, suppliers } from "./services/parties.js";
 import { designs } from "./services/designs.js";
 import { invoices, stock } from "./services/inventory.js";
@@ -28,16 +30,26 @@ const S = {
   change: z.object({ current: z.string().min(1), next: pwd }),
   customer: z.object({ name: z.string().trim().min(2, "Enter the customer's name").max(120), phone, altPhone: optPhone, city: str(80), address: str(300), business: str(200), notes: str(1000) }),
   supplier: z.object({ name: z.string().trim().min(2, "Enter the supplier's name").max(120), phone, category: z.string().min(1, "Choose a category"), address: str(300), notes: str(1000), photo: z.string().max(5_000_000).optional() }),
-  supPay: z.object({ amount: num.positive("Enter a payment amount greater than zero"), date, note: str(200), ledgerId: z.string().optional() }),
+  supPay: z.object({ amount: num.positive("Enter a payment amount greater than zero"), date, note: str(200), ledgerId: z.string().optional(), method: z.enum(["Cash", "UPI", "Bank", "Cheque"]).optional() }),
   name: z.object({ name: z.string().trim().min(2, "Enter a name").max(80) }),
   design: z.object({ name: z.string().trim().min(2, "Enter a design name").max(120), description: str(1000), qty: z.number().int().positive("Enter the planned quantity"), photo: z.string().max(5_000_000).optional() }),
   photo: z.object({ photo: z.string().max(5_000_000) }),
-  stage: z.object({ status: z.enum(["Pending", "In Progress", "On Hold"]), required: z.boolean(), supplierId: z.string().optional(), qty: num.optional(), rate: num.optional(), startDate: z.string().optional(), notes: str(500) }),
+  stage: z.object({ status: z.enum(["Pending", "In Progress", "On Hold"]), required: z.boolean(), supplierId: z.string().optional(), qty: num.optional(), rate: num.optional(), startDate: z.string().optional(), notes: str(500), photos: z.array(z.string().max(5_000_000)).max(3, "A stage can have up to 3 photos").optional(), materials: z.array(z.object({ itemId: z.string().min(1), qty: num.positive("Enter the quantity used") })).max(30).optional() }),
   final: z.object({ qty: z.number().int().positive("Enter the finished quantity") }),
   item: z.object({ name: z.string().trim().min(2, "Enter the item name").max(120), code: z.string().trim().regex(/^[A-Za-z0-9\-_.]{2,40}$/, "Use letters, numbers, - or _"), category: z.string().min(1, "Choose a category"), unit: z.string().min(1), min: num.min(0), purchaseRate: num.min(0), sellingRate: num.min(0), designNo: str(30), notes: str(500), photo: z.string().max(5_000_000).optional(), openingQty: num.min(0).optional() }),
   move: z.object({ kind: z.enum(["in", "out"]), qty: num.positive("Enter a quantity greater than zero"), note: str(300), override: z.object({ reason: z.string().trim().min(3, "Give a reason") }).optional() }),
   invoice: z.object({ customerId: z.string().min(1, "Choose a customer"), date, notes: str(500), items: z.array(z.object({ itemId: z.string().min(1), qty: num, rate: num, discount: num, taxId: z.string().optional() })).min(1, "Add at least one item") }),
   confirm: z.object({ override: z.object({ reason: z.string().trim().min(3, "Give a reason") }).optional() }),
+  purchase: z.object({
+    supplierId: z.string().min(1, "Choose a supplier"), date, notes: str(500),
+    items: z.array(z.object({
+      itemId: z.string().optional(),
+      newItem: z.object({ name: z.string().trim().min(2, "Enter the item name").max(120), code: z.string().trim().regex(/^([A-Za-z0-9\-_.]{2,40})?$/, "Use letters, numbers, - or _").optional(), category: z.string().min(1, "Choose a category"), unit: z.string().min(1), sellingRate: num.min(0).optional(), notes: str(300) }).optional(),
+      qty: num.positive("Enter the quantity"), rate: num.min(0, "Rate can't be negative"), photo: z.string().max(5_000_000).optional(),
+    })).min(1, "Add at least one item").max(100),
+    paid: z.object({ amount: num.min(0), method: z.enum(["Cash", "UPI", "Bank", "Cheque"]) }).optional(),
+  }),
+  cash: z.object({ type: z.enum(["in", "out"]), amount: num.positive("Enter an amount greater than zero"), date, mode: z.enum(["Cash", "UPI", "Bank", "Cheque"]), party: str(120), note: str(300) }),
   invPay: z.object({ amount: num.positive("Enter a payment amount greater than zero"), date, method: z.enum(["Cash", "UPI", "Bank", "Cheque"]), note: str(200) }),
   returns: z.object({ lines: z.array(z.object({ itemId: z.string(), qty: num.min(0) })), note: str(300) }),
   user: z.object({ name: z.string().trim().min(2, "Enter the user's name"), email: z.string().trim().email("Enter a valid email address").optional().or(z.literal("")), username: z.string().trim().max(30).optional(), role, password: pwd, branchId: z.string().optional() }),
@@ -86,6 +98,22 @@ api.get("/files/:name", h(async (req, res) => {
   res.set({ "Content-Type": f!.contentType, "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff" });
   res.send(f!.data);
 }));
+api.delete("/designs/:id/stages/:sid", need("designs.delete"), h(async (req) => { await designs.removeStage(req.params.id, req.params.sid, req.user!); }));
+api.delete("/designs/:id", need("designs.delete"), h(async (req) => { await designs.remove(req.params.id, req.user!); }));
+
+api.get("/stock/:id/statement", h((req) => stock.statement(req.params.id, { from: req.query.from ? String(req.query.from) : undefined, to: req.query.to ? String(req.query.to) : undefined })));
+
+api.get("/purchases", h(() => purchases.list()));
+api.get("/purchases/:id", h((req) => purchases.get(req.params.id)));
+api.post("/purchases", need("purchases.create"), h((req) => purchases.create(S.purchase.parse(req.body), req.user!)));
+api.post("/purchases/:id/payments", need("suppliers.pay"), h(async (req) => { await purchases.addPayment(req.params.id, S.invPay.parse(req.body), req.user!); }));
+api.post("/purchases/:id/cancel", need("billing.cancel"), h(async (req) => { await purchases.cancel(req.params.id, req.user!); }));
+
+api.get("/cashbook", need("cashbook.view"), h((req) => { const t = todayStr(); return cashbook.range(String(req.query.from ?? `${t.slice(0, 7)}-01`), String(req.query.to ?? t)); }));
+api.post("/cashbook", need("cashbook.manage"), h((req) => cashbook.add(S.cash.parse(req.body), req.user!)));
+api.put("/cashbook/:id", need("cashbook.manage"), h(async (req) => { await cashbook.update(req.params.id, S.cash.parse(req.body), req.user!); }));
+api.delete("/cashbook/:id", need("cashbook.manage"), h(async (req) => { await cashbook.remove(req.params.id, req.user!); }));
+
 api.get("/dashboard", h(() => dashboard.get()));
 
 api.get("/customers", h(() => customers.list()));

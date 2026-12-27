@@ -9,6 +9,7 @@ import { inputDate } from "../lib/format";
 import { Badge, Skeleton } from "../components/ui";
 import { area, btnG, btnP, Field, inp, Modal, StateBox } from "../components/ui/kit";
 import { useAction } from "../components/ui/toast";
+import { ROW_CLICK, rowAction } from "../lib/rowLink";
 
 function EmployeeForm({ initial, onClose }: { initial?: EmployeeRow; onClose: () => void }) {
   const { user } = useAuth();
@@ -101,7 +102,7 @@ export default function Employees() {
       {rows.length > 0 && (
         <ul className="glass overflow-hidden rounded-2xl border">
           {rows.map((e) => (
-            <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3.5 first:border-t-0">
+            <li key={e.id} {...(manage ? rowAction(() => setForm(e)) : {})} className={`flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3.5 first:border-t-0 ${manage ? ROW_CLICK : ""}`}>
               <div className="min-w-0"><p className="truncate text-sm font-medium">{e.name}</p><p className="truncate text-xs text-muted">{[e.designation, e.phone].filter(Boolean).join(" · ") || "No details"}</p></div>
               <div className="flex flex-wrap items-center gap-2">
                 {!e.active && <Badge tone="bad">Left</Badge>}

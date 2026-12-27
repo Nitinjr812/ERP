@@ -3,7 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { ArrowDownToLine, ArrowUpFromLine, History, Pencil, Plus, Search, Tags } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowDownToLine, ArrowUpFromLine, FileText, History, Pencil, Plus, Search, Tags } from "lucide-react";
+import { ROW_CLICK, rowLink } from "../lib/rowLink";
 import { api } from "../api";
 import type { MovementType, StockItem } from "../api/types";
 import { useAuth } from "../auth/AuthProvider";
@@ -153,6 +155,7 @@ function MovementList({ itemId }: { itemId?: string }) {
 }
 
 export default function Stock() {
+  const nav = useNavigate();
   const { data, isLoading, isError, refetch } = useQuery({ queryKey: ["stock"], queryFn: api.stock.list });
   const cats = useQuery({ queryKey: ["stock-categories"], queryFn: api.stock.categories });
   const { user } = useAuth();
@@ -176,7 +179,7 @@ export default function Stock() {
   const rows = sortBy(filtered, sort, (i) => i.name, (i) => i.qty * i.purchaseRate, (i) => i.createdAt);
   const costValue = all.reduce((s, i) => s + i.qty * i.purchaseRate, 0);
   const sellValue = all.reduce((s, i) => s + i.qty * i.sellingRate, 0);
-  const build = (): ReportTable => ({ title: "Stock report", subtitle: `${rows.length} items`, columns: ["Item", "Code", "Category", "Qty", "Unit", "Purchase rate", "Selling rate", "Cost value", "Selling value"], rows: rows.map((i) => [i.name, i.code, i.category, i.qty, i.unit, i.purchaseRate, i.sellingRate, i.qty * i.purchaseRate, i.qty * i.sellingRate]), moneyCols: [5, 6, 7, 8], summary: [["Stock value at cost", inr(costValue)], ["Stock value at selling rate", inr(sellValue)]] });
+  const build = (): ReportTable => ({ title: "Stock report", subtitle: `${rows.length} items`, columns: ["Item", "Code", "Category", "Qty", "Unit", "Purchase rate", "Selling rate", "Cost value", "Selling value"], rows: rows.map((i) => [i.name, i.code, i.category, i.qty, i.unit, i.purchaseRate, i.sellingRate, i.qty * i.purchaseRate, i.qty * i.sellingRate]), moneyCols: [5, 6, 7, 8], photos: rows.map((i) => i.photo), summary: [["Stock value at cost", inr(costValue)], ["Stock value at selling rate", inr(sellValue)]] });
 
   return (
     <div className="space-y-5">
@@ -202,9 +205,9 @@ export default function Stock() {
         byDesign.length === 0 ? <StateBox kind="empty" text="No stock is linked to a design yet." /> : (
           <ul className="glass overflow-hidden rounded-2xl border">
             {byDesign.map((i) => (
-              <li key={i.id} className="flex items-center justify-between gap-3 border-t border-border px-5 py-3.5 first:border-t-0">
+              <li key={i.id} {...rowLink(nav, `/stock/${i.id}`)} className={`flex items-center justify-between gap-3 border-t border-border px-5 py-3.5 first:border-t-0 ${ROW_CLICK}`}>
                 <div><p className="text-sm font-medium">{i.designNo} · {i.name}</p><p className="text-xs text-muted">{i.code}</p></div>
-                <div className="flex items-center gap-3"><span className="text-sm font-semibold tabular-nums">{num(i.qty)} {i.unit}</span><button className={btnG} onClick={() => setHist(i)}><History size={15} />History</button></div>
+                <div className="flex items-center gap-3"><span className="text-sm font-semibold tabular-nums">{num(i.qty)} {i.unit}</span><Link to={`/stock/${i.id}`} className={btnG}><FileText size={15} />Statement</Link></div>
               </li>
             ))}
           </ul>
@@ -227,7 +230,7 @@ export default function Stock() {
           {rows.length > 0 && (
             <ul className="glass overflow-hidden rounded-2xl border">
               {rows.map((i) => (
-                <li key={i.id} className="flex flex-wrap items-center gap-3 border-t border-border px-5 py-3.5 first:border-t-0">
+                <li key={i.id} {...rowLink(nav, `/stock/${i.id}`)} className={`flex flex-wrap items-center gap-3 border-t border-border px-5 py-3.5 first:border-t-0 ${ROW_CLICK}`}>
                   <Avatar name={i.name} src={i.photo} />
                   <div className="min-w-0 flex-1 basis-40">
                     <p className="truncate text-sm font-medium">{i.name}</p>

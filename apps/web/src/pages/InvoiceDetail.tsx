@@ -12,7 +12,7 @@ import { bad, btnG, btnP, Confirm, Field, inp, Modal, StateBox } from "../compon
 import { useAction, useToast } from "../components/ui/toast";
 import { payTone, statusTone } from "./Billing";
 
-const KEYS = [["invoice"], ["invoices"], ["stock"], ["movements"], ["dashboard"], ["customers"], ["customer"]];
+const KEYS = [["invoice"], ["invoices"], ["stock"], ["movements"], ["stock-statement"], ["cashbook"], ["customers"], ["customer"]];
 const METHODS: PayMethod[] = ["Cash", "UPI", "Bank", "Cheque"];
 
 function PaymentForm({ inv, onClose }: { inv: InvoiceRow; onClose: () => void }) {
@@ -64,6 +64,8 @@ function ReturnForm({ inv, onClose }: { inv: InvoiceRow; onClose: () => void }) 
 export default function InvoiceDetail() {
   const { id = "" } = useParams();
   const { data: inv, isLoading, isError, refetch } = useQuery({ queryKey: ["invoice", id], queryFn: () => api.invoices.get(id) });
+  const stockQ = useQuery({ queryKey: ["stock"], queryFn: api.stock.list });
+  const stockPhotos = new Map((stockQ.data ?? []).map((i) => [i.id, i.photo]));
   const stock = useQuery({ queryKey: ["stock"], queryFn: api.stock.list });
   const settings = useQuery({ queryKey: ["settings"], queryFn: api.settings.get });
   const { user } = useAuth();
@@ -110,9 +112,16 @@ export default function InvoiceDetail() {
         </header>
         <div className="py-5"><p className="text-xs text-muted">Billed to</p><p className="font-medium">{inv.customer}</p></div>
         <ul>
-          {inv.items.map((l) => (
-            <Row key={l.id} title={l.name} sub={`${num(l.qty)} ${l.unit} × ${money(l.rate)}${l.discount ? ` · ${l.discount}% off` : ""}${l.taxName ? ` · ${l.taxName}${l.taxInclusive ? " incl." : ""}` : ""}`} right={<span className="font-medium tabular-nums">{money(l.total)}</span>} />
-          ))}
+          {inv.items.map((l) => {
+            const photo = l.photo ?? stockPhotos.get(l.itemId); // bills made before photos were saved on them use the item's current photo
+            return (
+              <li key={l.id} className="flex items-center gap-3 border-t border-border py-3 first:border-t-0">
+                {photo ? <img src={photo} alt={l.name} className="h-14 w-14 shrink-0 rounded-lg object-cover" /> : <span className="grid h-14 w-14 shrink-0 place-items-center rounded-lg bg-surface-2 text-[10px] text-muted print:hidden">No photo</span>}
+                <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{l.name}</p><p className="truncate text-xs text-muted">{`${num(l.qty)} ${l.unit} × ${money(l.rate)}${l.discount ? ` · ${l.discount}% off` : ""}${l.taxName ? ` · ${l.taxName}${l.taxInclusive ? " incl." : ""}` : ""}`}</p></div>
+                <span className="shrink-0 font-medium tabular-nums">{money(l.total)}</span>
+              </li>
+            );
+          })}
         </ul>
         <dl className="ml-auto mt-5 max-w-xs space-y-1.5 text-sm">
           <div className="flex justify-between"><dt className="text-muted">Subtotal</dt><dd className="tabular-nums">{money(inv.subtotal)}</dd></div>

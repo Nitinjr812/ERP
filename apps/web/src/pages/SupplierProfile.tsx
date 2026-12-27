@@ -18,7 +18,7 @@ function PaymentForm({ supplierId, ledger, onClose }: { supplierId: string; ledg
   const [note, setNote] = useState("");
   const [ledgerId, setLedgerId] = useState("");
   const [err, setErr] = useState("");
-  const pay = useAction(() => api.suppliers.addPayment(supplierId, { amount: Number(amount), date, note: note || undefined, ledgerId: ledgerId || undefined }), { keys: [["supplier"], ["suppliers"], ["dashboard"]], ok: "Payment recorded", done: onClose });
+  const pay = useAction(() => api.suppliers.addPayment(supplierId, { amount: Number(amount), date, note: note || undefined, ledgerId: ledgerId || undefined }), { keys: [["cashbook"], ["supplier"], ["suppliers"], ["dashboard"]], ok: "Payment recorded", done: onClose });
   const open = ledger.filter((l) => l.status === "active" && l.outstanding > 0);
   return (
     <Modal title="Record payment" onClose={onClose}>
@@ -74,8 +74,8 @@ export default function SupplierProfile() {
         {ledger.length === 0 ? <p className="py-6 text-center text-sm text-muted">No work entries yet. They appear here when this supplier is chosen on a production stage.</p> : (
           <ul>{ledger.map((l) => (
             <Row key={l.id}
-              title={<span className={l.status === "cancelled" ? "line-through opacity-60" : ""}>{l.designNo} · {l.stage}</span>}
-              sub={`${shortDate(l.date)} · ${num(l.qty)} × ₹${l.rate} = ${money(l.amount)}`}
+              title={<span className={l.status === "cancelled" ? "line-through opacity-60" : ""}>{l.kind === "purchase" && l.purchaseId ? <Link to={`/billing/purchase/${l.purchaseId}`} className="hover:underline">{l.designNo} · Purchase</Link> : <>{l.designNo} · {l.stage}</>}</span>}
+              sub={l.kind === "purchase" ? `${shortDate(l.date)} · Purchase of ${num(l.qty)} units · ${money(l.amount)}` : `${shortDate(l.date)} · ${num(l.qty)} × ₹${l.rate} = ${money(l.amount)}`}
               right={l.status === "cancelled" ? <Badge tone="bad">Reversed</Badge> : <><p className="font-medium tabular-nums">{money(l.amount)}</p><p className="text-xs text-muted">Paid {money(l.paid)} · Due {money(l.outstanding)}</p></>} />
           ))}</ul>
         )}

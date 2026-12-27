@@ -3,6 +3,7 @@ import { netOf, r2, rowOf, sum } from "../calc.js";
 import { fail, type Actor } from "../http.js";
 import { saveImage } from "../storage.js";
 import { act } from "./admin.js";
+import { postCash } from "./cashbook.js";
 
 const customerFields = (v: any) => ({ name: v.name.trim(), phone: v.phone.trim(), altPhone: v.altPhone || undefined, city: v.city ?? "", address: v.address || undefined, business: v.business || undefined, notes: v.notes || undefined });
 
@@ -84,7 +85,7 @@ export const suppliers = {
     if (!s) fail("Supplier not found.", 404);
     await act(actor, `Updated supplier ${s.name}`); return s;
   },
-  async addPayment(supplierId: string, v: { amount: number; date: string; note?: string; ledgerId?: string }, actor: Actor) {
+  async addPayment(supplierId: string, v: { amount: number; date: string; note?: string; ledgerId?: string; method?: string }, actor: Actor) {
     const s = await Supplier.findById(supplierId);
     if (!s) fail("Supplier not found.", 404);
     if (!(v.amount > 0)) fail("Enter a payment amount greater than zero.");
@@ -94,7 +95,8 @@ export const suppliers = {
       if (row!.status === "cancelled") fail("That work entry was reversed.");
       if (v.amount > row!.outstanding + 0.005) fail(`This entry has only ${row!.outstanding} outstanding.`);
     }
-    await SupplierPayment.create({ supplierId, amount: r2(v.amount), date: new Date(v.date), note: v.note || undefined, ledgerId: v.ledgerId || undefined });
+    const pay = await SupplierPayment.create({ supplierId, amount: r2(v.amount), date: new Date(v.date), method: v.method || "Cash", note: v.note || undefined, ledgerId: v.ledgerId || undefined });
+    await postCash(null, { date: new Date(v.date), type: "out", amount: v.amount, mode: v.method || "Cash", party: s.name, partyId: supplierId, partyType: "supplier", note: v.note || "Supplier payment", source: "supplier-payment", sourceId: String(pay._id), by: actor.name });
     await act(actor, `Recorded payment of ${v.amount} to ${s.name}`);
   },
 };

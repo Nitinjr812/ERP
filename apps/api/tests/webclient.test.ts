@@ -106,3 +106,41 @@ test("employees and attendance, as the Employees and Attendance screens call the
   await assert.rejects(api.attendance.checkIn(), /already checked in/i);
   await assert.rejects(api.employees.list(), /permission|allowed/i);
 });
+
+test("purchases, cash book, stock statement and design deletes, exactly as the new screens call them", { skip }, async () => {
+  cookie = ""; // back to the admin
+  await api.auth.login("boss@test.local", "Secret123");
+  branchLib.setBranchId((await api.branches.list())[0].id);
+  const iso = new Date().toISOString();
+  const sup = await api.suppliers.create({ name: "Balaji", phone: "9812345678", category: "Cutting" });
+  const p = await api.purchases.create({ supplierId: sup.id, date: iso, items: [{ newItem: { name: "Cloth", category: "Raw Material", unit: "meters" }, qty: 50, rate: 20 }], paid: { amount: 300, method: "UPI" } });
+  assert.equal(p.total, 1000);
+  assert.equal((await api.purchases.list()).length, 1);
+  await api.purchases.addPayment(p.id, { amount: 700, date: iso, method: "Cash" });
+  const got = await api.purchases.get(p.id);
+  assert.deepEqual([got.outstanding, got.supplier.name], [0, "Balaji"]);
+
+  const day = today();
+  await api.cashbook.add({ type: "in", amount: 500, date: iso, mode: "Cash", party: "Owner", note: "Capital" });
+  const cb = await api.cashbook.range(day, day);
+  assert.deepEqual([cb.totalIn, cb.totalOut], [500, 1000]);
+  const manual = cb.entries.find((e: any) => !e.locked);
+  await api.cashbook.update(manual.id, { type: "in", amount: 600, date: iso, mode: "Cash", party: "Owner" });
+  assert.equal((await api.cashbook.range(day, day)).totalIn, 600);
+  await api.cashbook.remove(manual.id);
+  assert.equal((await api.cashbook.range(day, day)).entries.length, 2);
+
+  const item = (await api.stock.list()).find((i: any) => i.name === "Cloth");
+  const st = await api.stock.statement(item.id);
+  assert.deepEqual([st.lines.length, st.currentQty, st.valueCost], [1, 50, 1000]);
+  assert.equal((await api.stock.statement(item.id, "2999-01-01")).openingQty, 50);
+
+  const d = await api.designs.create({ name: "Temp", qty: 10 });
+  const full = await api.designs.get(d.id);
+  await api.designs.saveStage(d.id, full.stages[0].id, { status: "In Progress", required: true, photos: [], materials: [{ itemId: item.id, qty: 5 }] });
+  assert.equal((await api.stock.list()).find((i: any) => i.name === "Cloth").qty, 45);
+  await api.designs.removeStage(d.id, full.stages[0].id);
+  assert.equal((await api.stock.list()).find((i: any) => i.name === "Cloth").qty, 50);
+  await api.designs.remove(d.id);
+  await assert.rejects(api.designs.get(d.id), /not found/i);
+});

@@ -1,8 +1,11 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import AppShell from "./layouts/AppShell";
 import PageStub from "./pages/PageStub";
-import Dashboard from "./pages/Dashboard";
 import Parties from "./pages/Parties";
+import StockItem from "./pages/StockItem";
+import Cashbook from "./pages/Cashbook";
+import PurchaseForm from "./pages/PurchaseForm";
+import PurchaseDetail from "./pages/PurchaseDetail";
 import CustomerProfile from "./pages/CustomerProfile";
 import SupplierProfile from "./pages/SupplierProfile";
 import DesignBook from "./pages/DesignBook";
@@ -28,7 +31,7 @@ export default function App() {
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route element={<RequireAuth><AppShell /></RequireAuth>}>
-        <Route index element={<Dashboard />} />
+        <Route index element={<Navigate to="/parties" replace />} />
         <Route path="parties" element={<Parties />} />
         <Route path="customers" element={<Navigate to="/parties" replace />} />
         <Route path="customers/:id" element={<CustomerProfile />} />
@@ -37,7 +40,11 @@ export default function App() {
         <Route path="designs" element={<DesignBook />} />
         <Route path="designs/:id" element={<DesignDetail />} />
         <Route path="stock" element={<Stock />} />
+        <Route path="stock/:id" element={<StockItem />} />
+        <Route path="cashbook" element={<Cashbook />} />
         <Route path="billing" element={<Billing />} />
+        <Route path="billing/purchase/new" element={<PurchaseForm />} />
+        <Route path="billing/purchase/:id" element={<PurchaseDetail />} />
         <Route path="billing/new" element={<InvoiceEditor />} />
         <Route path="billing/:id" element={<InvoiceDetail />} />
         <Route path="billing/:id/edit" element={<InvoiceEditor />} />
