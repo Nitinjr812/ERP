@@ -70,7 +70,7 @@ export default function PurchaseDetail() {
         <ul>
           {p.items.map((l) => (
             <li key={l.id} className="flex items-center gap-3 border-t border-border py-3 first:border-t-0">
-              {l.photo ? <img src={l.photo} alt={l.name} className="h-14 w-14 shrink-0 rounded-lg object-cover" /> : <span className="grid h-14 w-14 shrink-0 place-items-center rounded-lg bg-surface-2 text-xs text-muted">No photo</span>}
+              {l.photo ? <img loading="lazy" decoding="async" src={l.photo} alt={l.name} className="h-14 w-14 shrink-0 rounded-lg object-cover" /> : <span className="grid h-14 w-14 shrink-0 place-items-center rounded-lg bg-surface-2 text-xs text-muted">No photo</span>}
               <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{l.name}</p><p className="truncate text-xs text-muted">{l.code} · {num(l.qty)} {l.unit} × {money(l.rate)}</p></div>
               <b className="shrink-0 text-sm tabular-nums">{money(l.total)}</b>
             </li>

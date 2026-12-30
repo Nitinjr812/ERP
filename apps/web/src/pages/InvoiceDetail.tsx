@@ -116,7 +116,7 @@ export default function InvoiceDetail() {
             const photo = l.photo ?? stockPhotos.get(l.itemId); // bills made before photos were saved on them use the item's current photo
             return (
               <li key={l.id} className="flex items-center gap-3 border-t border-border py-3 first:border-t-0">
-                {photo ? <img src={photo} alt={l.name} className="h-14 w-14 shrink-0 rounded-lg object-cover" /> : <span className="grid h-14 w-14 shrink-0 place-items-center rounded-lg bg-surface-2 text-[10px] text-muted print:hidden">No photo</span>}
+                {photo ? <img loading="lazy" decoding="async" src={photo} alt={l.name} className="h-14 w-14 shrink-0 rounded-lg object-cover" /> : <span className="grid h-14 w-14 shrink-0 place-items-center rounded-lg bg-surface-2 text-[10px] text-muted print:hidden">No photo</span>}
                 <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{l.name}</p><p className="truncate text-xs text-muted">{`${num(l.qty)} ${l.unit} × ${money(l.rate)}${l.discount ? ` · ${l.discount}% off` : ""}${l.taxName ? ` · ${l.taxName}${l.taxInclusive ? " incl." : ""}` : ""}`}</p></div>
                 <span className="shrink-0 font-medium tabular-nums">{money(l.total)}</span>
               </li>

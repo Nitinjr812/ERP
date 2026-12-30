@@ -1,4 +1,6 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { Suspense, useEffect, useState, type CSSProperties } from "react";
+import { useWarmUp } from "../lib/warmup";
+import { Skeleton } from "../components/ui";
 import { Link, Outlet } from "react-router-dom";
 import { Download, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Sun, WifiOff } from "lucide-react";
 import Sidebar from "./Sidebar";
@@ -16,6 +18,7 @@ export default function AppShell() {
   const { theme, toggle } = useTheme();
   const { user, logout } = useAuth();
   const online = useOnline();
+  useWarmUp();
   const { canInstall, install } = useInstallPrompt();
   const isTablet = useMediaQuery("(min-width: 768px) and (max-width: 1023px)");
   const [rail, setRail] = useState(false);
@@ -66,7 +69,7 @@ export default function AppShell() {
           </div>
         </header>
         <main className="px-4 py-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:px-8 md:pb-10 print:!p-0">
-          <Outlet />
+          <Suspense fallback={<Skeleton className="h-64" />}><Outlet /></Suspense>
         </main>
       </div>
       <BottomNav />

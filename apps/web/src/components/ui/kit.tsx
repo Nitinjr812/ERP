@@ -68,7 +68,7 @@ export function StateBox({ kind, text, onRetry, action }: { kind: "empty" | "err
 export function Avatar({ name, src, size = 40 }: { name: string; src?: string; size?: number }) {
   const ini = name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
   return src
-    ? <img src={src} alt="" className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />
+    ? <img loading="lazy" decoding="async" src={src} alt="" className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />
     : <span className="grid shrink-0 place-items-center rounded-full bg-surface-2 text-xs font-semibold" style={{ width: size, height: size }}>{ini}</span>;
 }
 
@@ -78,7 +78,7 @@ export function PhotoInput({ value, onChange }: { value?: string; onChange: (v: 
   return (
     <div className="flex items-center gap-3">
       <button type="button" onClick={() => ref.current?.click()} aria-label="Choose photo" className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-xl border border-dashed border-border text-muted">
-        {value ? <img src={value} alt="" className="h-full w-full object-cover" /> : <ImagePlus size={22} />}
+        {value ? <img loading="lazy" decoding="async" src={value} alt="" className="h-full w-full object-cover" /> : <ImagePlus size={22} />}
       </button>
       <p className="text-xs text-muted">Take a photo or choose one. JPG, PNG or WebP. It is resized automatically.</p>
       <input ref={ref} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={async (e) => {

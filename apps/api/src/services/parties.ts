@@ -7,8 +7,8 @@ import { postCash } from "./cashbook.js";
 
 const customerFields = (v: any) => ({ name: v.name.trim(), phone: v.phone.trim(), altPhone: v.altPhone || undefined, city: v.city ?? "", address: v.address || undefined, business: v.business || undefined, notes: v.notes || undefined });
 
-async function confirmedRows() {
-  const [inv, cs] = await Promise.all([Invoice.find({ status: "confirmed" }).sort({ date: -1 }), Customer.find()]);
+async function confirmedRows(customerId?: string) {
+  const [inv, cs] = await Promise.all([Invoice.find({ status: "confirmed", ...(customerId ? { customerId } : {}) }).sort({ date: -1 }), Customer.find(customerId ? { _id: customerId } : {})]);
   const names = new Map(cs.map((c) => [String(c._id), c.name]));
   return inv.map((i) => rowOf(i, names.get(i.customerId) ?? "Unknown"));
 }
@@ -25,7 +25,7 @@ export const customers = {
   async get(id: string) {
     const customer = await Customer.findById(id);
     if (!customer) fail("Customer not found.", 404);
-    const invoices = (await confirmedRows()).filter((r: any) => r.customerId === id);
+    const invoices = await confirmedRows(id);
     return { customer, invoices, totals: { totalSales: r2(sum(invoices.map((r: any) => r.net))), paid: r2(sum(invoices.map((r: any) => r.paid))), outstanding: r2(sum(invoices.map((r: any) => r.outstanding))) } };
   },
   async create(v: any, actor: Actor) {

@@ -110,7 +110,7 @@ export default function DesignBook() {
           return (
             <Link key={d.id} to={`/designs/${d.id}`} className="glass group overflow-hidden rounded-2xl border transition-colors hover:border-accent">
               <div className="grid h-36 place-items-center bg-surface-2">
-                {d.photos[0] ? <img src={d.photos[0]} alt="" className="h-full w-full object-cover" /> : <ImageOff size={26} className="text-muted" />}
+                {d.photos[0] ? <img loading="lazy" decoding="async" src={d.photos[0]} alt="" className="h-full w-full object-cover" /> : <ImageOff size={26} className="text-muted" />}
               </div>
               <div className="space-y-3 p-4">
                 <div className="flex items-start justify-between gap-2">

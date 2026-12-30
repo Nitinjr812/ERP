@@ -95,7 +95,7 @@ api.get("/files/:name", h(async (req, res) => {
   // and access is decided by branch: branch staff get their own branch's photos only, a Super Admin may open any.
   const f = await runUnscoped(async () => FileDoc.findById(req.params.name));
   if (!f || (req.user!.role !== "Super Admin" && f.branchId !== req.user!.branchId)) fail("Not found.", 404);
-  res.set({ "Content-Type": f!.contentType, "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff" });
+  res.set({ "Content-Type": f!.contentType, "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" });
   res.send(f!.data);
 }));
 api.delete("/designs/:id/stages/:sid", need("designs.delete"), h(async (req) => { await designs.removeStage(req.params.id, req.params.sid, req.user!); }));

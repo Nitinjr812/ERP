@@ -12,7 +12,7 @@ export default function MultiPhoto({ value, onChange, max = 3, label = "Add phot
       <div className="flex flex-wrap gap-3">
         {value.map((src, i) => (
           <div key={`${i}-${src.slice(-12)}`} className="relative h-20 w-20 overflow-hidden rounded-xl border border-border">
-            <img src={src} alt={`Photo ${i + 1}`} className="h-full w-full object-cover" />
+            <img loading="lazy" decoding="async" src={src} alt={`Photo ${i + 1}`} className="h-full w-full object-cover" />
             <button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => onChange(value.filter((_, j) => j !== i))} className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-black/70 text-white"><X size={14} /></button>
           </div>
         ))}

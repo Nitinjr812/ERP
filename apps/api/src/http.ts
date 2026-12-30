@@ -33,14 +33,15 @@ export const requireAuth: RequestHandler = async (req, res, next) => {
     if (!t) throw new HttpError(401, "Please sign in.");
     let sub: string;
     try { sub = (jwt.verify(t, config.JWT_SECRET) as { sub: string }).sub; } catch { throw new HttpError(401, "Your session expired. Please sign in again."); }
-    const u = await User.findById(sub);
+    // A Super Admin names the branch in a header, so it can be fetched at the same time as the user (one less round trip).
+    const wanted = req.header("x-branch-id");
+    const [u, wantedBranch] = await Promise.all([User.findById(sub), wanted ? Branch.findById(wanted).catch(() => null) : null]);
     if (!u || !u.active) throw new HttpError(401, "Please sign in.");
     // Which branch is this request for? Staff are fixed to their own branch (anything they send is ignored).
     // A Super Admin works in one branch at a time, chosen with the X-Branch-Id header (default: the oldest active branch).
     let branch: any;
     if (u.role === "Super Admin") {
-      const wanted = req.header("x-branch-id");
-      branch = wanted ? await Branch.findById(wanted).catch(() => null) : await Branch.findOne({ active: true }).sort({ createdAt: 1 });
+      branch = wanted ? wantedBranch : await Branch.findOne({ active: true }).sort({ createdAt: 1 });
       if (!branch) throw new HttpError(wanted ? 400 : 409, wanted ? "That branch does not exist." : "Create a branch first.");
     } else {
       if (!u.branchId) throw new HttpError(403, "Your account is not assigned to a branch. Ask the administrator.");

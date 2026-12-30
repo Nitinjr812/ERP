@@ -64,7 +64,7 @@ async function syncLedger(d: any, s: any, session: any) {
 }
 
 export const designs = {
-  async list() { return (await Design.find().sort({ createdAt: -1 })).map((d) => d.toJSON()); },
+  async list() { return (await Design.find().select("-history").sort({ createdAt: -1 })).map((d) => d.toJSON()); },
   async get(id: string) { return (await load(id)).toJSON(); },
   async create(v: any, actor: Actor) {
     const photo = await saveImage(v.photo);

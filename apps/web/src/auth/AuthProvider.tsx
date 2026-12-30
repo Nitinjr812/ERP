@@ -25,8 +25,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // The session lives in an HTTP-only cookie, so ask the server who is signed in.
   // The branch is chosen before the app is shown, so no page ever loads with another branch's header.
-  const chooseBranch = useCallback(async (u: SessionUser) => {
-    const list = await api.branches.list();
+  const chooseBranch = useCallback(async (u: SessionUser, pending?: Promise<Branch[]>) => {
+    const list = await (pending ?? api.branches.list());
     const stored = storedBranch();
     const pick = u.role === "Super Admin"
       ? (list.find((b) => b.id === stored && b.active) ?? list.find((b) => b.active) ?? list[0])
@@ -36,7 +36,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
   useEffect(() => {
     clearBranchId(); // the first request carries no branch, the server answers with its default
-    api.auth.me().then(async (u) => { await chooseBranch(u); setUser(u); }).catch(() => setUser(null)).finally(() => setReady(true));
+    const branchList = api.branches.list();
+    branchList.catch(() => {}); // handled below; signed-out visitors get a 401 here
+    api.auth.me().then(async (u) => { await chooseBranch(u, branchList); setUser(u); }).catch(() => setUser(null)).finally(() => setReady(true));
   }, [chooseBranch]);
   useEffect(() => { if (user) api.access.get().then(setRules).catch(() => {}); }, [user]);
 

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Check, ImagePlus, Minus, Pencil, Plus, Trash2 } from "lucide-react";
 import MultiPhoto from "../components/MultiPhoto";
 import { api } from "../api";
@@ -125,13 +125,14 @@ export default function DesignDetail() {
   const [delStage, setDelStage] = useState<ProductionStage | null>(null);
   const [delDesign, setDelDesign] = useState(false);
   const nav = useNavigate();
+  const qc = useQueryClient();
 
   const complete = useAction((sid: string) => api.designs.confirmStage(id, sid), { keys: KEYS, ok: "Stage marked completed", done: () => setConfirm(null) });
   const addStage = useAction((n: string) => api.designs.addCustomStage(id, n), { keys: KEYS, ok: "Custom stage added", done: () => { setCustom(false); setCname(""); } });
   const finalize = useAction((q: number) => api.designs.finalize(id, q), { keys: [...KEYS, ["stock"]], ok: "Final stock confirmed. Design moved to Achieved.", done: () => setFin(false) });
   const photo = useAction((p: string) => api.designs.addPhoto(id, p), { keys: KEYS, ok: "Photo added" });
   const removeStage = useAction((sid: string) => api.designs.removeStage(id, sid), { keys: KEYS, ok: "Stage deleted", done: () => setDelStage(null) });
-  const removeDesign = useAction(() => api.designs.remove(id), { keys: KEYS, ok: "Design deleted", done: () => nav("/designs") });
+  const removeDesign = useAction(() => api.designs.remove(id), { keys: KEYS, ok: "Design deleted", done: () => { qc.setQueryData<{ id: string }[]>(["designs"], (list) => list?.filter((x) => x.id !== id)); nav("/designs"); } });
 
   if (isLoading) return <Skeleton className="h-96" />;
   if (isError || !d) return <StateBox kind="error" text="This design could not be loaded." onRetry={refetch} />;
@@ -162,7 +163,7 @@ export default function DesignDetail() {
       </header>
 
       <div className="flex gap-3 overflow-x-auto pb-1">
-        {d.photos.map((src, i) => <img key={i} src={src} alt={`${d.name} photo ${i + 1}`} className="h-28 w-28 shrink-0 rounded-xl border border-border object-cover" />)}
+        {d.photos.map((src, i) => <img key={i} loading="lazy" decoding="async" src={src} alt={`${d.name} photo ${i + 1}`} className="h-28 w-28 shrink-0 rounded-xl border border-border object-cover" />)}
         {editable && (
           <>
             <button onClick={() => file.current?.click()} className="glass grid h-28 w-28 shrink-0 place-items-center rounded-xl border border-dashed text-muted" aria-label="Add photo"><ImagePlus size={22} /></button>
@@ -222,7 +223,7 @@ export default function DesignDetail() {
                 </p>
                 {s.notes && <p className="mt-0.5 text-xs">{s.notes}</p>}
                 {!!s.materials?.length && <p className="mt-0.5 text-xs text-muted">Stock used: {s.materials.map((m) => `${m.name} ${num(m.qty)} ${m.unit}`).join(", ")}</p>}
-                {!!s.photos?.length && <div className="mt-1.5 flex gap-1.5">{s.photos.map((src, i) => <img key={i} src={src} alt={`${s.name} photo ${i + 1}`} className="h-12 w-12 rounded-md border border-border object-cover" />)}</div>}
+                {!!s.photos?.length && <div className="mt-1.5 flex gap-1.5">{s.photos.map((src, i) => <img key={i} loading="lazy" decoding="async" src={src} alt={`${s.name} photo ${i + 1}`} className="h-12 w-12 rounded-md border border-border object-cover" />)}</div>}
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2">
                 {!!s.amount && <span className="text-sm font-semibold tabular-nums" style={{ color: "var(--bad)" }} title="Cost of this stage">{money(s.amount)}</span>}

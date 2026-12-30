@@ -1,31 +1,36 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import AppShell from "./layouts/AppShell";
 import PageStub from "./pages/PageStub";
-import Parties from "./pages/Parties";
-import StockItem from "./pages/StockItem";
-import Cashbook from "./pages/Cashbook";
-import PurchaseForm from "./pages/PurchaseForm";
-import PurchaseDetail from "./pages/PurchaseDetail";
-import CustomerProfile from "./pages/CustomerProfile";
-import SupplierProfile from "./pages/SupplierProfile";
-import DesignBook from "./pages/DesignBook";
-import DesignDetail from "./pages/DesignDetail";
-import Stock from "./pages/Stock";
-import Billing from "./pages/Billing";
-import InvoiceEditor from "./pages/InvoiceEditor";
-import InvoiceDetail from "./pages/InvoiceDetail";
-import Reports from "./pages/Reports";
-import Settings from "./pages/Settings";
-import Users from "./pages/Users";
-import Branches from "./pages/Branches";
-import Employees from "./pages/Employees";
-import Attendance from "./pages/Attendance";
-import Profile from "./pages/Profile";
-import { ForgotPassword, Login, ResetPassword } from "./pages/AuthPages";
+const Parties = lazy(() => import("./pages/Parties"));
+const StockItem = lazy(() => import("./pages/StockItem"));
+const Cashbook = lazy(() => import("./pages/Cashbook"));
+const PurchaseForm = lazy(() => import("./pages/PurchaseForm"));
+const PurchaseDetail = lazy(() => import("./pages/PurchaseDetail"));
+const CustomerProfile = lazy(() => import("./pages/CustomerProfile"));
+const SupplierProfile = lazy(() => import("./pages/SupplierProfile"));
+const DesignBook = lazy(() => import("./pages/DesignBook"));
+const DesignDetail = lazy(() => import("./pages/DesignDetail"));
+const Stock = lazy(() => import("./pages/Stock"));
+const Billing = lazy(() => import("./pages/Billing"));
+const InvoiceEditor = lazy(() => import("./pages/InvoiceEditor"));
+const InvoiceDetail = lazy(() => import("./pages/InvoiceDetail"));
+const Reports = lazy(() => import("./pages/Reports"));
+const Settings = lazy(() => import("./pages/Settings"));
+const Users = lazy(() => import("./pages/Users"));
+const Branches = lazy(() => import("./pages/Branches"));
+const Employees = lazy(() => import("./pages/Employees"));
+const Attendance = lazy(() => import("./pages/Attendance"));
+const Profile = lazy(() => import("./pages/Profile"));
+const auth = () => import("./pages/AuthPages");
+const Login = lazy(() => auth().then((m) => ({ default: m.Login })));
+const ForgotPassword = lazy(() => auth().then((m) => ({ default: m.ForgotPassword })));
+const ResetPassword = lazy(() => auth().then((m) => ({ default: m.ResetPassword })));
 import { RequireAuth } from "./auth/AuthProvider";
 
 export default function App() {
   return (
+    <Suspense fallback={null}>
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -58,5 +63,6 @@ export default function App() {
         <Route path="*" element={<PageStub title="Page not found" phase="no phase" />} />
       </Route>
     </Routes>
+    </Suspense>
   );
 }
