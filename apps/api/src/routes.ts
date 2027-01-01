@@ -7,6 +7,8 @@ import { FileDoc } from "./models.js";
 import { runUnscoped } from "./context.js";
 import { mailEnabled } from "./mail.js";
 import { access, activity, auth, branches, settings, users } from "./services/admin.js";
+import { cleanup, entries } from "./services/entries.js";
+import { saveImage } from "./storage.js";
 import { STATUSES, attendance, employees, todayStr } from "./services/staff.js";
 import { purchases } from "./services/purchases.js";
 import { cashbook } from "./services/cashbook.js";
@@ -129,6 +131,16 @@ api.post("/supplier-categories", need("suppliers.categories"), h((req) => suppli
 api.get("/suppliers/:id", h((req) => suppliers.get(req.params.id)));
 api.put("/suppliers/:id", h((req) => suppliers.update(req.params.id, S.supplier.parse(req.body), req.user!)));
 api.post("/suppliers/:id/payments", need("suppliers.pay"), h((req) => suppliers.addPayment(req.params.id, S.supPay.parse(req.body), req.user!)));
+
+const entry = z.object({ amount: num.positive("Enter an amount greater than zero"), date, note: str(200), method: z.enum(["Cash", "UPI", "Bank", "Cheque"]).optional(), cash: z.boolean().optional() });
+api.post("/suppliers/:id/got", need("suppliers.pay"), h(async (req) => { await entries.addGot(req.params.id, entry.parse(req.body), req.user!); }));
+api.put("/supplier-entries/:id", need("suppliers.pay"), h(async (req) => { await entries.editGot(req.params.id, entry.parse(req.body), req.user!); }));
+api.delete("/supplier-entries/:id", need("suppliers.pay"), h(async (req) => { await entries.removeGot(req.params.id, req.user!); }));
+api.put("/supplier-payments/:id", need("suppliers.pay"), h(async (req) => { await entries.editPayment(req.params.id, entry.parse(req.body), req.user!); }));
+api.delete("/supplier-payments/:id", need("suppliers.pay"), h(async (req) => { await entries.removePayment(req.params.id, req.user!); }));
+api.post("/cleanup", need("settings.manage"), h((req) => cleanup(z.object({ what: z.enum(["cashbook", "supplier", "attendance", "activity"]), from: date, to: date, dryRun: z.boolean() }).parse(req.body), req.user!)));
+/** Photos are sent as soon as they are picked, so pressing Save later only sends a short link. */
+api.post("/uploads", h(async (req) => ({ url: await saveImage(S.photo.parse(req.body).photo) })));
 
 api.get("/designs", h(() => designs.list()));
 api.post("/designs", need("designs.edit"), h((req) => designs.create(S.design.parse(req.body), req.user!)));

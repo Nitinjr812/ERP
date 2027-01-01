@@ -47,6 +47,10 @@ Push the whole `erp` folder as one repository.
 ## 6. After going live
 - Backups: from your computer, with the Atlas string in `apps/api/.env`, run `npm run backup` regularly (weekly at least) and copy the folder to another drive or cloud storage. Restore steps are in the README.
 - Atlas free M0 holds 512 MB. Photos are resized to roughly 150 to 400 KB each, so that is thousands of photos. Watch usage in Atlas; upgrade the cluster or move photos to S3 when it fills.
-- Password reset: the reset link is only printed in the API logs for now, so there is no email to the user. Until an email service is added, an admin resets passwords from User Management.
+- Signing in: people stay signed in until they have not used the app for 7 days (`SESSION_DAYS`, default 7; every use renews it).
+- Forgotten passwords: by default there is no email, so "Forgot password" is switched off on the login page and a manager or the Super Admin sets a new password (key icon on Employees or Users). To switch email reset on, add these Environment Variables to the API project and redeploy:
+  `APP_URL` (the address of the web project, for example `https://erp-web.vercel.app`), `SMTP_HOST`, `SMTP_PORT` (587), `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` (for example `Design Book <you@gmail.com>`).
+  For Gmail: `SMTP_HOST=smtp.gmail.com`, `SMTP_USER` your Gmail address, and for `SMTP_PASS` an App Password (Google Account > Security > 2-Step Verification must be on, then App passwords). Your normal Gmail password will not work. Only users who have an email address can use it; staff with just a username go through their manager.
+- If the Super Admin forgets their own password: on your computer, with `apps/api/.env` pointing at the live database, run `npm run set-password -- you@example.com NewPassword123`.
 - Login rate limiting on serverless is best-effort (each server instance counts separately). For stronger protection turn on Vercel Firewall rate limiting for `/api/auth/login`.
 - Updating: push to GitHub; both projects redeploy. Database changes never happen on deploy.

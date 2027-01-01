@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Moon, Plus, Sun, Trash2, X } from "lucide-react";
 import { api } from "../api";
 import type { Settings as S, Tax } from "../api/types";
@@ -8,7 +8,7 @@ import { can } from "../lib/permissions";
 import { useTheme } from "../theme/ThemeProvider";
 import { Panel, Skeleton } from "../components/ui";
 import { bad, btnG, btnP, Field, inp, StateBox } from "../components/ui/kit";
-import { useAction } from "../components/ui/toast";
+import { useAction, useToast } from "../components/ui/toast";
 
 const KEYS = [["settings"], ["stock"], ["invoices"]];
 const Save = ({ busy }: { busy: boolean }) => <div className="flex justify-end pt-2"><button className={btnP} disabled={busy}>{busy ? "Saving…" : "Save"}</button></div>;
@@ -92,6 +92,45 @@ function StockBilling({ s }: { s: S }) {
   );
 }
 
+const KINDS = [["supplier", "Supplier entries (You gave / You got)"], ["cashbook", "Cash book (typed entries)"], ["attendance", "Attendance"], ["activity", "Activity log"]];
+
+function DeleteData() {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const [what, setWhat] = useState("supplier");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [found, setFound] = useState<number | null>(null);
+  const [word, setWord] = useState("");
+  const run = useMutation({
+    mutationFn: (dryRun: boolean) => api.entries.cleanup({ what, from, to, dryRun }),
+    onSuccess: (r, dryRun) => {
+      if (dryRun) return setFound(r.count);
+      setFound(null); setWord(""); toast(`${r.count} records deleted`); void qc.invalidateQueries();
+    },
+    onError: (e) => toast(e instanceof Error ? e.message : "Could not delete.", "bad"),
+  });
+  const reset = () => { setFound(null); setWord(""); };
+  return (
+    <Section title="Delete old data">
+      <p className="text-xs text-muted">Only for the current branch. This cannot be undone, so take a backup first. Bills, purchases, stock and designs are not deleted here.</p>
+      <Field label="What to delete"><select className={inp} value={what} onChange={(e) => { setWhat(e.target.value); reset(); }}>{KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="From"><input className={inp} type="date" value={from} onChange={(e) => { setFrom(e.target.value); reset(); }} /></Field>
+        <Field label="To"><input className={inp} type="date" value={to} onChange={(e) => { setTo(e.target.value); reset(); }} /></Field>
+      </div>
+      <button type="button" className={btnG} disabled={!from || !to || run.isPending} onClick={() => run.mutate(true)}>Check how many</button>
+      {found !== null && (found === 0 ? <p className="text-sm text-muted">Nothing found in these dates.</p> : (
+        <div className="space-y-3">
+          <p className="text-sm" style={bad}>{found} records will be deleted. Type DELETE to confirm.</p>
+          <input className={inp} value={word} onChange={(e) => setWord(e.target.value)} aria-label="Type DELETE" />
+          <button type="button" className={btnP} disabled={word !== "DELETE" || run.isPending} onClick={() => run.mutate(false)}>Delete {found} records</button>
+        </div>
+      ))}
+    </Section>
+  );
+}
+
 export default function Settings() {
   const { user } = useAuth();
   const { theme, toggle } = useTheme();
@@ -105,6 +144,7 @@ export default function Settings() {
       {data && (
         <div className="grid gap-4 lg:grid-cols-2">
           <Company s={data} /><Taxes s={data} /><Units s={data} /><StockBilling s={data} />
+          {user?.role === "Super Admin" && <DeleteData />}
           <Section title="Appearance">
             <button className={btnG} onClick={toggle}>{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}{theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}</button>
             <p className="text-xs text-muted">Your theme choice is saved on this device.</p>

@@ -179,7 +179,21 @@ export default function Stock() {
   const rows = sortBy(filtered, sort, (i) => i.name, (i) => i.qty * i.purchaseRate, (i) => i.createdAt);
   const costValue = all.reduce((s, i) => s + i.qty * i.purchaseRate, 0);
   const sellValue = all.reduce((s, i) => s + i.qty * i.sellingRate, 0);
-  const build = (): ReportTable => ({ title: "Stock report", subtitle: `${rows.length} items`, columns: ["Item", "Code", "Category", "Qty", "Unit", "Purchase rate", "Selling rate", "Cost value", "Selling value"], rows: rows.map((i) => [i.name, i.code, i.category, i.qty, i.unit, i.purchaseRate, i.sellingRate, i.qty * i.purchaseRate, i.qty * i.sellingRate]), moneyCols: [5, 6, 7, 8], photos: rows.map((i) => i.photo), summary: [["Stock value at cost", inr(costValue)], ["Stock value at selling rate", inr(sellValue)]] });
+  const [opt, setOpt] = useState({ value: true, mtr: true, details: false });
+  const moves = useQuery({ queryKey: ["movements"], queryFn: api.stock.movements, enabled: opt.details });
+  // Balance is always in the report; value, meter in/out and entry details are the user's choice.
+  const build = (): ReportTable => {
+    const head = ["Item", "Code", ...(opt.details ? ["Date", "Entry"] : []), ...(opt.mtr ? (opt.details ? ["In", "Out"] : ["Purchase rate"]) : []), "Balance", "Unit", ...(opt.value ? ["Value"] : [])];
+    let out: (string | number)[][];
+    if (opt.details) {
+      if (!moves.data) throw new Error("Entry details are still loading. Try again in a moment.");
+      out = rows.flatMap((i) => moves.data!.filter((m) => m.itemId === i.id).sort((a, b) => a.date.localeCompare(b.date))
+        .map((m) => [i.name, i.code, inputDate(m.date), LABEL[m.type] ?? m.type, ...(opt.mtr ? [m.qty > 0 ? m.qty : "", m.qty < 0 ? -m.qty : ""] : []), m.balanceAfter, i.unit, ...(opt.value ? [m.balanceAfter * i.purchaseRate] : [])]));
+    } else out = rows.map((i) => [i.name, i.code, ...(opt.mtr ? [i.purchaseRate] : []), i.qty, i.unit, ...(opt.value ? [i.qty * i.purchaseRate] : [])]);
+    const meters = rows.filter((i) => i.unit === "meters").reduce((s, i) => s + i.qty, 0);
+    const moneyCols = head.flatMap((c, n) => (c === "Value" || c === "Purchase rate" ? [n] : []));
+    return { title: "Stock report", subtitle: `${rows.length} items`, columns: head, rows: out, moneyCols, photos: opt.details ? undefined : rows.map((i) => i.photo), summary: [["Balance (meters)", num(meters)], ...(opt.value ? [["Stock value at cost", inr(rows.reduce((s, i) => s + i.qty * i.purchaseRate, 0))] as [string, string]] : [])] };
+  };
 
   return (
     <div className="space-y-5">
@@ -191,7 +205,7 @@ export default function Stock() {
         </div>}
       </header>
       <SummaryStrip reportsTo="/reports?tab=stock" items={[{ label: "Money in stock (cost)", value: money(costValue) }, { label: "Stock value (selling)", value: money(sellValue), tone: "ok" }, { label: "Total quantity", value: num(all.reduce((s, i) => s + i.qty, 0)) }, { label: "Low stock items", value: String(lowCount), tone: lowCount ? "bad" : undefined }]} />
-      <div className="flex flex-wrap items-center justify-between gap-3"><ReportButton build={build} /><SortSelect value={sort} onChange={setSort} modes={["az", "za", "high", "low", "new"]} /></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex flex-wrap items-center gap-3"><ReportButton build={build} />{([["value", "Value"], ["mtr", "Meter / rate"], ["details", "Entry details"]] as const).map(([k, l]) => <label key={k} className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={opt[k]} onChange={(e) => setOpt({ ...opt, [k]: e.target.checked })} />{l}</label>)}</div><SortSelect value={sort} onChange={setSort} modes={["az", "za", "high", "low", "new"]} /></div>
 
       <div className="glass inline-flex rounded-xl border p-1" role="tablist">
         {([["items", "Overview"], ["moves", "Movements"], ["design", "Design-wise"]] as const).map(([k, l]) => (

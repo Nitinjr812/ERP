@@ -16,6 +16,7 @@ import { Skeleton } from "../components/ui";
 import { area, btnG, btnP, Confirm, Field, inp, Modal, StateBox } from "../components/ui/kit";
 import { useAction } from "../components/ui/toast";
 import { ReportButton, SortSelect, SummaryStrip, sortBy } from "../components/ui/report";
+import { partyEntries } from "../lib/partyReport";
 import { inr, type ReportTable } from "../lib/exportReport";
 
 const phone = z.string().trim().regex(/^[0-9+\-\s]{7,15}$/, "Enter a valid phone number");
@@ -76,7 +77,15 @@ export default function Customers({ embedded = false, summary }: { embedded?: bo
   const filtered = all.filter((c) => (letter === "All" || c.name.toUpperCase().startsWith(letter)) && `${c.name} ${c.phone} ${c.city} ${c.business ?? ""}`.toLowerCase().includes(q.toLowerCase()));
   const rows = sortBy(filtered, sort, (c) => c.name, (c) => c.outstanding, (c) => c.createdAt);
   const toGet = all.reduce((s, c) => s + c.outstanding, 0);
-  const build = (): ReportTable => ({ title: "Customers report", subtitle: `${rows.length} customers`, columns: ["Customer", "Phone", "City", "Total sales", "Outstanding"], rows: rows.map((c) => [c.name, c.phone, c.city, c.totalSales, c.outstanding]), moneyCols: [3, 4], summary: [["You will get", inr(toGet)]] });
+  const [details, setDetails] = useState(false);
+  const full = useQuery({ queryKey: ["reports"], queryFn: api.reports.data, enabled: details });
+  const build = (): ReportTable => {
+    if (details) {
+      if (!full.data) throw new Error("Entry details are still loading. Try again in a moment.");
+      return partyEntries(full.data, "customers", rows);
+    }
+    return ({ title: "Customers report", subtitle: `${rows.length} customers`, columns: ["Customer", "Phone", "City", "Total sales", "Outstanding"], rows: rows.map((c) => [c.name, c.phone, c.city, c.totalSales, c.outstanding]), moneyCols: [3, 4], summary: [["You will get", inr(toGet)]] });
+  };
 
   return (
     <div className="space-y-5">
@@ -85,7 +94,7 @@ export default function Customers({ embedded = false, summary }: { embedded?: bo
         <button className={btnP} onClick={() => setForm("new")}><Plus size={16} />Add customer</button>
       </header>
       {embedded ? summary : <SummaryStrip reportsTo="/reports?tab=customers" items={[{ label: "You will get", value: money(toGet), tone: "ok" }, { label: "Total sales", value: money(all.reduce((s, c) => s + c.totalSales, 0)) }, { label: "Customers", value: String(all.length) }]} />}
-      <div className="flex flex-wrap items-center justify-between gap-3"><ReportButton build={build} /><SortSelect value={sort} onChange={setSort} modes={["az", "za", "high", "low", "new"]} /></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex flex-wrap items-center gap-3"><ReportButton build={build} />{can(user?.role, "reports.view") && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={details} onChange={(e) => setDetails(e.target.checked)} />Include entry details</label>}</div><SortSelect value={sort} onChange={setSort} modes={["az", "za", "high", "low", "new"]} /></div>
 
       <div className="relative">
         <Search size={16} className="absolute left-3 top-3.5 text-muted" />

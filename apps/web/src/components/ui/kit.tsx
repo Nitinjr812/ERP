@@ -1,7 +1,6 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { AlertTriangle, ImagePlus, Inbox, X } from "lucide-react";
-import { readImage } from "../../lib/files";
-import { useToast } from "./toast";
+import PhotoPicker from "../PhotoPicker";
 
 export const inp = "h-11 w-full rounded-lg border border-border bg-surface-2 px-3 text-sm outline-none placeholder:text-muted focus:border-accent";
 export const area = "w-full rounded-lg border border-border bg-surface-2 px-3 py-2.5 text-sm outline-none placeholder:text-muted focus:border-accent";
@@ -73,19 +72,12 @@ export function Avatar({ name, src, size = 40 }: { name: string; src?: string; s
 }
 
 export function PhotoInput({ value, onChange }: { value?: string; onChange: (v: string) => void }) {
-  const ref = useRef<HTMLInputElement>(null);
-  const { toast } = useToast();
   return (
     <div className="flex items-center gap-3">
-      <button type="button" onClick={() => ref.current?.click()} aria-label="Choose photo" className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-xl border border-dashed border-border text-muted">
-        {value ? <img loading="lazy" decoding="async" src={value} alt="" className="h-full w-full object-cover" /> : <ImagePlus size={22} />}
-      </button>
-      <p className="text-xs text-muted">Take a photo or choose one. JPG, PNG or WebP. It is resized automatically.</p>
-      <input ref={ref} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={async (e) => {
-        const f = e.target.files?.[0]; e.target.value = "";
-        if (!f) return;
-        try { onChange(await readImage(f)); } catch (err) { toast(err instanceof Error ? err.message : "Upload failed.", "bad"); }
-      }} />
+      <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-xl border border-dashed border-border text-muted">
+        {value ? <img decoding="async" src={value} alt="" className="h-full w-full object-cover" /> : <ImagePlus size={22} />}
+      </div>
+      <PhotoPicker onPick={onChange} />
     </div>
   );
 }

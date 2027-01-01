@@ -8,7 +8,23 @@ import type {
 } from "./types";
 import { branchHeader } from "../lib/branch";
 
+const uploads = new Map<string, Promise<string>>();
+/** Starts sending a picked photo in the background. */
+export function preUpload(data: string) {
+  const p = req<{ url: string }>("POST", "/uploads", { photo: data }).then((r) => r.url).catch(() => { uploads.delete(data); return data; }); // on failure the photo travels with the form instead
+  uploads.set(data, p);
+}
+/** Replaces photos in a form by the links they were already uploaded to. */
+async function withLinks(v: unknown): Promise<unknown> {
+  if (typeof v === "string") return uploads.get(v) ?? v;
+  if (Array.isArray(v)) return Promise.all(v.map(withLinks));
+  if (v && typeof v === "object") return Object.fromEntries(await Promise.all(Object.entries(v).map(async ([k, x]) => [k, await withLinks(x)])));
+  return v;
+}
+
+export interface EntryInput { amount: number; date: string; note?: string; method?: PayMethod; cash?: boolean }
 async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
+  if (body !== undefined && path !== "/uploads") body = await withLinks(body);
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
@@ -55,6 +71,14 @@ export const api = {
     create: (v: SupplierInput) => post<Supplier>("/suppliers", v),
     update: (id: string, v: SupplierInput) => put<Supplier>(`/suppliers/${id}`, v),
     addPayment: (id: string, v: PaymentInput) => post<void>(`/suppliers/${id}/payments`, v),
+  },
+  entries: {
+    addGot: (supplierId: string, v: EntryInput) => post<void>(`/suppliers/${supplierId}/got`, v),
+    editGot: (id: string, v: EntryInput) => put<void>(`/supplier-entries/${id}`, v),
+    removeGot: (id: string) => req<void>("DELETE", `/supplier-entries/${id}`),
+    editPayment: (id: string, v: EntryInput) => put<void>(`/supplier-payments/${id}`, v),
+    removePayment: (id: string) => req<void>("DELETE", `/supplier-payments/${id}`),
+    cleanup: (v: { what: string; from: string; to: string; dryRun: boolean }) => post<{ count: number }>("/cleanup", v),
   },
   designs: {
     list: () => get<DesignRecord[]>("/designs"),

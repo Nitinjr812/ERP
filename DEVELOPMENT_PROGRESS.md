@@ -73,4 +73,20 @@ Status legend: **Written** (code exists, not run) · **Tested** (automated test 
 | Employees with optional username login, daily attendance, monthly summary, self check-in/out (server clock) | **Tested** | `tests/attendance.test.ts` |
 | Sign in with email or username; admin can set a user's password | **Tested** | |
 | New screens: branch switcher, Branches, Employees, Attendance, Users (branch, username, password), login (email or username) | Written, typechecks, builds | Not seen in a browser. The real web API client was run against the real server (`tests/webclient.test.ts`) |
+| Photos load in every branch (an `<img>` tag cannot send the branch header, so file access is decided by the user's branch) | **Tested** | Reproduced in a real headless Firefox (0 of 4 photos in the second branch), fixed, 4 of 4 load. `tests/branches.test.ts` |
+| Phone layout of every page at 360 and 390px; Dashboard pipeline is now a list of all 10 stages, quick actions a 2-column grid | **Tested in a real browser** | Headless Firefox, screenshots viewed. No sideways overflow on any page |
+| Signed in until 7 days without use (server cookie and browser timer), `SESSION_DAYS` | **Tested** | `tests/passwords.test.ts` |
+| Forgot password: real email via SMTP when configured, otherwise switched off honestly; reset page works; used/expired links refused | **Tested** | With a fake mail transport. Not tried against a real Gmail account |
+| Bug fixed: resetting a password through the emailed link failed on the public route since branches were added | **Tested** | Caught by a production-like test |
+| `npm run set-password` for a forgotten admin password; change password under Profile | **Tested** | Profile change password also driven through the real screen in the browser |
+| Navigation reworked: phone bottom bar is Parties, Billing, Stock, Design Book, More (Dashboard, Reports, Employees, Attendance, Settings, Branches, Users, Profile under More); desktop sidebar in the same order; app opens on Parties | **Tested in a real browser** | Tab order, highlight on every page, old /customers and /suppliers links redirect |
+| Parties screen: Customers and Suppliers with a toggle, each with its own search and filters (A-Z for customers, category for suppliers), notes, reports | **Tested in a real browser** | Existing screens reused, Design Book untouched |
+| "New category" inside the supplier and stock item forms, chosen automatically once created | **Tested in a real browser** | |
+| Parties with combined You will give / You will get, every list row tappable, Dashboard removed, Cashbook under More | **Tested in a real browser** | Phone width checked on all screens |
+| Purchases in Billing that add stock with photos, owed to the supplier, payments, cancel | **Tested** | Service, HTTP and browser tests (purchase with a new item and photo, stock and cash book follow) |
+| Cash book with automatic posting of payments, manual entries, opening/closing balance, backfill in `npm run seed` | **Tested** | Each payment posted once; branch isolation; locked entries |
+| Stock statement per item with bill/purchase/design references, value, Excel/PDF with the item photo | **Tested in a real browser** | Excel contains the picture, PDF contains the picture |
+| Design Book: stage uses stock, 3 photos per stage, cost in red, delete stage, delete design, finished design carries photo and cost | **Tested in a real browser** | Stock 300 -> 240 -> 300 when a stage is saved then deleted |
+| Pictures in Excel, PDF and print of stock, supplier, design, report and purchase downloads; photos on bills | **Tested** | Stock report Excel held 4 pictures |
+| Bugs fixed on the way: a month like 13 in a date gave a server error (now a clear message), purchase needed its own permission (not the bill one) | **Tested** | |
 

@@ -17,6 +17,7 @@ import NewCategory from "../components/NewCategory";
 import { area, Avatar, btnG, btnP, Field, inp, Modal, PhotoInput, StateBox } from "../components/ui/kit";
 import { useAction } from "../components/ui/toast";
 import { ReportButton, SortSelect, SummaryStrip, sortBy } from "../components/ui/report";
+import { partyEntries } from "../lib/partyReport";
 import { inr, type ReportTable } from "../lib/exportReport";
 
 const schema = z.object({
@@ -92,7 +93,15 @@ export default function Suppliers({ embedded = false, summary }: { embedded?: bo
   const filtered = all.filter((s) => (!cat || s.category === cat) && `${s.name} ${s.phone}`.toLowerCase().includes(q.toLowerCase()));
   const rows = sortBy(filtered, sort, (s) => s.name, (s) => s.outstanding, (s) => s.createdAt);
   const toGive = all.reduce((s, x) => s + x.outstanding, 0);
-  const build = (): ReportTable => ({ title: "Suppliers report", subtitle: `${rows.length} suppliers`, columns: ["Supplier", "Category", "Phone", "Total work", "Paid", "Outstanding"], rows: rows.map((s) => [s.name, s.category, s.phone, s.work, s.paid, s.outstanding]), moneyCols: [3, 4, 5], photos: rows.map((s) => s.photo), summary: [["You will give", inr(toGive)]] });
+  const [details, setDetails] = useState(false);
+  const full = useQuery({ queryKey: ["reports"], queryFn: api.reports.data, enabled: details });
+  const build = (): ReportTable => {
+    if (details) {
+      if (!full.data) throw new Error("Entry details are still loading. Try again in a moment.");
+      return partyEntries(full.data, "suppliers", rows);
+    }
+    return ({ title: "Suppliers report", subtitle: `${rows.length} suppliers`, columns: ["Supplier", "Category", "Phone", "Total work", "Paid", "Outstanding"], rows: rows.map((s) => [s.name, s.category, s.phone, s.work, s.paid, s.outstanding]), moneyCols: [3, 4, 5], photos: rows.map((s) => s.photo), summary: [["You will give", inr(toGive)]] });
+  };
 
   return (
     <div className="space-y-5">
@@ -104,7 +113,7 @@ export default function Suppliers({ embedded = false, summary }: { embedded?: bo
         </div>
       </header>
       {embedded ? summary : <SummaryStrip reportsTo="/reports?tab=suppliers" items={[{ label: "You will give", value: money(toGive), tone: "bad" }, { label: "Total work", value: money(all.reduce((s, x) => s + x.work, 0)) }, { label: "Paid so far", value: money(all.reduce((s, x) => s + x.paid, 0)) }]} />}
-      <div className="flex flex-wrap items-center justify-between gap-3"><ReportButton build={build} /><SortSelect value={sort} onChange={setSort} modes={["az", "za", "high", "low", "new"]} /></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex flex-wrap items-center gap-3"><ReportButton build={build} />{can(user?.role, "reports.view") && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={details} onChange={(e) => setDetails(e.target.checked)} />Include entry details</label>}</div><SortSelect value={sort} onChange={setSort} modes={["az", "za", "high", "low", "new"]} /></div>
       <div className="grid gap-3 sm:grid-cols-[1fr_220px]">
         <div className="relative"><Search size={16} className="absolute left-3 top-3.5 text-muted" />
           <input className={`${inp} pl-9`} placeholder="Search by name or phone" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search suppliers" /></div>

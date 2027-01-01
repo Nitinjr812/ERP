@@ -20,11 +20,11 @@ export type SupplierRow = Supplier & { work: number; paid: number; outstanding: 
 
 
 export interface LedgerEntry {
-  id: string; supplierId: string; designId: string; designNo: string; stageId: string; stage: string; kind?: "purchase"; purchaseId?: string;
+  id: string; supplierId: string; designId: string; designNo: string; stageId: string; stage: string; kind?: "purchase" | "manual"; purchaseId?: string;
   date: string; qty: number; rate: number; amount: number; status: "active" | "cancelled"; notes?: string;
 }
 export type LedgerRow = LedgerEntry & { paid: number; outstanding: number };
-export interface SupplierPayment { id: string; supplierId: string; amount: number; date: string; note?: string; ledgerId?: string }
+export interface SupplierPayment { id: string; supplierId: string; amount: number; date: string; note?: string; ledgerId?: string; method?: PayMethod }
 export interface PaymentInput { amount: number; date: string; note?: string; ledgerId?: string }
 
 export interface ProductionStage {
