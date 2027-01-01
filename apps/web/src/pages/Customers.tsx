@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { ReactNode } from "react";
 import { ROW_CLICK, rowLink } from "../lib/rowLink";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -36,7 +36,7 @@ export function CustomerForm({ initial, onClose }: { initial?: CustomerRow; onCl
   });
   const save = useAction((v: F) => (initial ? api.customers.update(initial.id, v) : api.customers.create(v)), { keys: KEYS, ok: initial ? "Customer updated" : "Customer added", done: onClose });
   return (
-    <Modal title={initial ? "Edit customer" : "Add customer"} onClose={onClose}>
+    <Modal hidden={save.isPending} title={initial ? "Edit customer" : "Add customer"} onClose={onClose}>
       <form onSubmit={handleSubmit((v) => save.mutate(v))} className="space-y-4" noValidate>
         <Field label="Customer name" error={errors.name?.message}><input className={inp} {...register("name")} /></Field>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -70,6 +70,7 @@ export default function Customers({ embedded = false, summary }: { embedded?: bo
   const [sort, setSort] = useState("az");
   const [form, setForm] = useState<CustomerRow | "new" | null>(null);
   const [del, setDel] = useState<CustomerRow | null>(null);
+  const qc = useQueryClient();
   const remove = useAction((id: string) => api.customers.remove(id), { keys: KEYS, ok: "Customer deleted", done: () => setDel(null) });
 
   const all = data ?? [];
@@ -139,7 +140,7 @@ export default function Customers({ embedded = false, summary }: { embedded?: bo
       )}
 
       {form && <CustomerForm initial={form === "new" ? undefined : form} onClose={() => setForm(null)} />}
-      {del && <Confirm title="Delete customer" danger label="Delete" busy={remove.isPending} onClose={() => setDel(null)} onConfirm={() => remove.mutate(del.id)}
+      {del && <Confirm title="Delete customer" danger label="Delete" busy={remove.isPending} onClose={() => setDel(null)} onConfirm={() => { qc.setQueryData<CustomerRow[]>(["customers"], (l) => l?.filter((c) => c.id !== del.id)); remove.mutate(del.id); setDel(null); }}
         body={`Delete ${del.name}? Customers with invoices can't be deleted. This can't be undone.`} />}
     </div>
   );

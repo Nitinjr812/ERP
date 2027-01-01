@@ -48,7 +48,7 @@ function StageForm({ designId, stage, onClose }: { designId: string; stage: Prod
   };
 
   return (
-    <Modal title={`Update ${stage.name}`} onClose={onClose} wide>
+    <Modal hidden={save.isPending} title={`Update ${stage.name}`} onClose={onClose} wide>
       <div className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Status">

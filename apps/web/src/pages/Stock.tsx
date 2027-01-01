@@ -50,7 +50,7 @@ function ItemForm({ initial, onClose }: { initial?: StockItem; onClose: () => vo
     await (initial ? api.stock.update(initial.id, base) : api.stock.create({ ...base, openingQty: v.openingQty ? Number(v.openingQty) : undefined }));
   }, { keys: [...KEYS, ["stock-categories"]], ok: initial ? "Item updated" : "Item added", done: onClose });
   return (
-    <Modal title={initial ? "Edit item" : "Add stock item"} onClose={onClose} wide>
+    <Modal hidden={save.isPending} title={initial ? "Edit item" : "Add stock item"} onClose={onClose} wide>
       <form onSubmit={handleSubmit((v) => save.mutate(v))} className="space-y-4" noValidate>
         <PhotoInput value={photo} onChange={setPhoto} />
         <div className="grid gap-4 sm:grid-cols-2">
@@ -81,7 +81,7 @@ function MoveForm({ item, kind, onClose }: { item: StockItem; kind: "in" | "out"
   const short = kind === "out" && Number(qty) > item.qty;
   const mv = useAction(() => api.stock.move(item.id, { kind, qty: Number(qty), note: noteTxt || undefined, override: short && override ? { reason } : undefined }), { keys: KEYS, ok: kind === "in" ? "Stock added" : "Stock removed", done: onClose });
   return (
-    <Modal title={`${kind === "in" ? "Stock in" : "Stock out"}: ${item.name}`} onClose={onClose}>
+    <Modal hidden={mv.isPending} title={`${kind === "in" ? "Stock in" : "Stock out"}: ${item.name}`} onClose={onClose}>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (!(Number(qty) > 0)) return setErr("Enter a quantity greater than zero."); if (short && (!override || reason.trim().length < 3)) return setErr(`Only ${num(item.qty)} ${item.unit} available.${can(user?.role, "stock.override") ? " Authorize the override and give a reason to continue." : ""}`); setErr(""); mv.mutate(undefined); }}>
         <p className="text-sm text-muted">Current stock: <b className="text-fg">{num(item.qty)} {item.unit}</b></p>
         <Field label={`Quantity (${item.unit})`}><input className={inp} inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} /></Field>

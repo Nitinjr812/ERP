@@ -3,6 +3,7 @@ import { Navigate, useLocation } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import type { Branch, SessionUser } from "../api/types";
+import { saveSession, savedSession, startCache, stopCache, wipeCache } from "../lib/persist";
 import { clearBranchId, setBranchId, storedBranch } from "../lib/branch";
 import { onRules, setRules } from "../lib/permissions";
 
@@ -33,29 +34,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       : (list.find((b) => b.id === u.branchId) ?? list[0]);
     setBranches(list);
     if (pick) { setBranchId(pick.id); setBranchIdState(pick.id); }
-  }, []);
+    saveSession(u, list);
+    startCache(qc, u.id, pick?.id ?? "");
+  }, [qc]);
   useEffect(() => {
-    clearBranchId(); // the first request carries no branch, the server answers with its default
-    const branchList = api.branches.list();
-    branchList.catch(() => {}); // handled below; signed-out visitors get a 401 here
-    api.auth.me().then(async (u) => { await chooseBranch(u, branchList); setUser(u); }).catch(() => setUser(null)).finally(() => setReady(true));
-  }, [chooseBranch]);
+    // Open straight from the copy on this phone, then check with the server behind it.
+    const saved = savedSession();
+    if (saved) {
+      const id = saved.user.role === "Super Admin" ? storedBranch() : saved.user.branchId ?? "";
+      setBranchId(id); setBranchIdState(id); setBranches(saved.branches);
+      startCache(qc, saved.user.id, id);
+      setUser(saved.user); setReady(true);
+    } else clearBranchId(); // the first request carries no branch, the server answers with its default
+    const drop = () => { wipeCache(); qc.clear(); clearBranchId(); setUser(null); };
+    api.auth.me().then(async (u) => {
+      if (saved && saved.user.id !== u.id) drop();
+      await chooseBranch(u); setUser(u);
+    }).catch((e) => {
+      if (saved && e instanceof Error && e.message.startsWith("Can't reach")) return; // no network: keep showing the saved copy
+      drop();
+    }).finally(() => setReady(true));
+  }, [chooseBranch, qc]);
   useEffect(() => { if (user) api.access.get().then(setRules).catch(() => {}); }, [user]);
 
-  const logout = useCallback(() => { api.auth.logout().catch(() => {}); qc.clear(); clearBranchId(); setBranches([]); setUser(null); }, [qc]);
+  const logout = useCallback(() => { api.auth.logout().catch(() => {}); wipeCache(); qc.clear(); clearBranchId(); setBranches([]); setUser(null); }, [qc]);
   const login = async (loginId: string, password: string) => {
     clearBranchId();
     const u = await api.auth.login(loginId, password);
+    wipeCache(); qc.clear();
     await chooseBranch(u);
-    qc.clear();
     setUser(u);
   };
-  const setBranch = async (id: string) => { setBranchId(id); setBranchIdState(id); await qc.resetQueries(); };
+  const setBranch = async (id: string) => {
+    stopCache(); setBranchId(id); setBranchIdState(id);
+    await qc.resetQueries();
+    if (user) startCache(qc, user.id, id);
+  };
   const reloadBranches = async () => { if (user) await chooseBranch(user); };
 
   // Any 401 from the server means the session ended.
   useEffect(() => {
-    const f = () => { sessionStorage.setItem("erp.expired", "1"); qc.clear(); setUser(null); };
+    const f = () => { sessionStorage.setItem("erp.expired", "1"); wipeCache(); qc.clear(); setUser(null); };
     addEventListener("erp:unauthorized", f);
     return () => removeEventListener("erp:unauthorized", f);
   }, [qc]);

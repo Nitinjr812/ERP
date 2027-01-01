@@ -10,6 +10,8 @@ import { inputDate, money, num, shortDate, todayInput } from "../lib/format";
 import { Badge, Panel, Row, Skeleton } from "../components/ui";
 import { Avatar, btnG, btnP, Confirm, Field, inp, Modal, StateBox } from "../components/ui/kit";
 import { useAction, useToast } from "../components/ui/toast";
+import { ReportButton } from "../components/ui/report";
+import { partyEntries } from "../lib/partyReport";
 import { SupplierForm } from "./Suppliers";
 
 type Data = { supplier: Supplier; ledger: LedgerRow[]; payments: SupplierPayment[]; totals: { work: number; paid: number; outstanding: number } };
@@ -88,6 +90,7 @@ export default function SupplierProfile() {
           <div><h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{s.name}</h1><p className="text-sm text-muted">{s.category} · {s.phone}{s.address ? ` · ${s.address}` : ""}</p></div>
         </div>
         <div className="flex gap-2">
+          <ReportButton label="Report" build={() => ({ ...partyEntries({ ledger, payments, invoices: [] }, "suppliers", [s]), title: `${s.name} report` })} />
           <button className={btnG} onClick={() => setEdit(true)} aria-label="Edit supplier"><Pencil size={15} /></button>
         </div>
       </header>

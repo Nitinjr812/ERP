@@ -33,7 +33,7 @@ function EntryForm({ kind, initial, onClose }: { kind: "in" | "out"; initial?: C
   }, { keys: [["cashbook"]], ok: initial ? "Entry updated" : kind === "in" ? "Cash in added" : "Cash out added", done: onClose });
   const del = useAction(() => api.cashbook.remove(initial!.id), { keys: [["cashbook"]], ok: "Entry deleted", done: onClose });
   return (
-    <Modal title={`${initial ? "Edit" : "Add"} cash ${kind === "in" ? "in" : "out"}`} onClose={onClose}>
+    <Modal hidden={save.isPending || del.isPending} title={`${initial ? "Edit" : "Add"} cash ${kind === "in" ? "in" : "out"}`} onClose={onClose}>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(undefined); }}>
         <Field label="Amount"><input className={`${inp} text-lg font-semibold`} inputMode="decimal" autoFocus placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value)} style={{ color: kind === "in" ? "var(--ok)" : "var(--bad)" }} /></Field>
         <div className="grid gap-4 sm:grid-cols-2">

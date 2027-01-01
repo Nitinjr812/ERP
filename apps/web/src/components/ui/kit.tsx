@@ -19,14 +19,14 @@ export function Field({ label, error, children }: { label: string; error?: strin
   );
 }
 
-export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+export function Modal({ title, onClose, children, wide, hidden }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; hidden?: boolean }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     addEventListener("keydown", k);
     return () => removeEventListener("keydown", k);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4" style={{ paddingTop: "max(1rem, env(safe-area-inset-top))", paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }} role="dialog" aria-modal="true" aria-label={title}>
+    <div hidden={hidden} className={`fixed inset-0 z-[60] items-center justify-center p-4 ${hidden ? "hidden" : "flex"}`} style={{ paddingTop: "max(1rem, env(safe-area-inset-top))", paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }} role="dialog" aria-modal="true" aria-label={title}>
       <div className="fade-in absolute inset-0 bg-black/55" onClick={onClose} />
       <div className={`glass-strong pop-in relative flex max-h-[88dvh] w-full flex-col rounded-2xl border ${wide ? "md:max-w-2xl" : "md:max-w-lg"}`}>
         <div className="flex items-center justify-between border-b border-border px-5 py-4">

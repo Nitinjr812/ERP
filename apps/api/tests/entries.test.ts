@@ -65,3 +65,19 @@ test("gave / got, edit, delete, uploads and date-wise delete", { skip }, async (
   assert.equal((await sup()).totals.outstanding, 1000, "only the purchase itself is still owed");
   assert.equal((await book()).length, 0);
 });
+
+test("date-wise delete of the design book leaves supplier amounts alone", { skip }, async () => {
+  const d = (await boss.post("/designs", { name: "Old Kurti", qty: 5 })).data;
+  const stage = d.stages[0];
+  assert.equal((await boss.put(`/designs/${d.id}/stages/${stage.id}`, { status: "In Progress", required: true, supplierId: ids.sup, qty: 5, rate: 10 })).status, 200);
+  const due = async () => (await boss.get(`/suppliers/${ids.sup}`)).data.totals.outstanding;
+  const before = await due();
+  const clean = { what: "design", from: "2020-01-01", to: "2099-01-01", dryRun: true };
+  assert.equal((await acct.post("/cleanup", clean)).status, 403);
+  assert.equal((await boss.post("/cleanup", { ...clean, to: "2020-01-02" })).data.count, 0, "dates outside the range are kept");
+  assert.equal((await boss.post("/cleanup", clean)).data.count, 1);
+  assert.equal((await boss.get("/designs")).data.length, 1, "a dry run deletes nothing");
+  assert.equal((await boss.post("/cleanup", { ...clean, dryRun: false })).data.count, 1);
+  assert.equal((await boss.get("/designs")).data.length, 0);
+  assert.equal(await due(), before);
+});

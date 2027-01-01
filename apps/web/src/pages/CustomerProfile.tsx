@@ -6,6 +6,8 @@ import { api } from "../api";
 import { Badge, Panel, Row, Skeleton } from "../components/ui";
 import { btnG, StateBox } from "../components/ui/kit";
 import { money, shortDate } from "../lib/format";
+import { ReportButton } from "../components/ui/report";
+import { partyEntries } from "../lib/partyReport";
 import { CustomerForm } from "./Customers";
 
 export default function CustomerProfile() {
@@ -32,7 +34,10 @@ export default function CustomerProfile() {
             {c.altPhone && <span>{c.altPhone}</span>}{c.city && <span>{c.city}</span>}
           </p>
         </div>
-        <button className={btnG} onClick={() => setEdit(true)}><Pencil size={15} />Edit</button>
+        <div className="flex gap-2">
+          <ReportButton label="Report" build={() => ({ ...partyEntries({ ledger: [], payments: [], invoices }, "customers", [c]), title: `${c.name} report` })} />
+          <button className={btnG} onClick={() => setEdit(true)}><Pencil size={15} />Edit</button>
+        </div>
       </header>
 
       <div className="grid grid-cols-3 gap-3">

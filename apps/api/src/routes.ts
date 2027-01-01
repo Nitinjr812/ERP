@@ -138,7 +138,7 @@ api.put("/supplier-entries/:id", need("suppliers.pay"), h(async (req) => { await
 api.delete("/supplier-entries/:id", need("suppliers.pay"), h(async (req) => { await entries.removeGot(req.params.id, req.user!); }));
 api.put("/supplier-payments/:id", need("suppliers.pay"), h(async (req) => { await entries.editPayment(req.params.id, entry.parse(req.body), req.user!); }));
 api.delete("/supplier-payments/:id", need("suppliers.pay"), h(async (req) => { await entries.removePayment(req.params.id, req.user!); }));
-api.post("/cleanup", need("settings.manage"), h((req) => cleanup(z.object({ what: z.enum(["cashbook", "supplier", "attendance", "activity"]), from: date, to: date, dryRun: z.boolean() }).parse(req.body), req.user!)));
+api.post("/cleanup", need("settings.manage"), h((req) => cleanup(z.object({ what: z.enum(["cashbook", "supplier", "attendance", "activity", "design"]), from: date, to: date, dryRun: z.boolean() }).parse(req.body), req.user!)));
 /** Photos are sent as soon as they are picked, so pressing Save later only sends a short link. */
 api.post("/uploads", h(async (req) => ({ url: await saveImage(S.photo.parse(req.body).photo) })));
 

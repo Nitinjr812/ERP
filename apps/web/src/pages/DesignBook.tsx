@@ -36,7 +36,7 @@ export function DesignForm({ initial, onClose }: { initial?: DesignRecord; onClo
     await (initial ? api.designs.update(initial.id, input) : api.designs.create(input));
   }, { keys: KEYS, ok: initial ? "Design updated" : "Design created", done: onClose });
   return (
-    <Modal title={initial ? "Edit design" : "Add new design"} onClose={onClose}>
+    <Modal hidden={save.isPending} title={initial ? "Edit design" : "Add new design"} onClose={onClose}>
       <form onSubmit={handleSubmit((v) => save.mutate(v))} className="space-y-4" noValidate>
         {!initial && <PhotoInput value={photo} onChange={setPhoto} />}
         {!initial && <p className="text-xs text-muted">The design number is assigned automatically when you save.</p>}

@@ -41,7 +41,7 @@ export function SupplierForm({ initial, onClose }: { initial?: SupplierRow; onCl
   useEffect(() => { if (newCat && cats.data?.includes(newCat)) { setValue("category", newCat, { shouldValidate: true }); setNewCat(""); } }, [newCat, cats.data, setValue]);
   const save = useAction((v: F) => (initial ? api.suppliers.update(initial.id, { ...v, photo }) : api.suppliers.create({ ...v, photo })), { keys: KEYS, ok: initial ? "Supplier updated" : "Supplier added", done: onClose });
   return (
-    <Modal title={initial ? "Edit supplier" : "Add supplier"} onClose={onClose}>
+    <Modal hidden={save.isPending} title={initial ? "Edit supplier" : "Add supplier"} onClose={onClose}>
       <form onSubmit={handleSubmit((v) => save.mutate(v))} className="space-y-4" noValidate>
         <PhotoInput value={photo} onChange={setPhoto} />
         <Field label="Supplier name" error={errors.name?.message}><input className={inp} {...register("name")} /></Field>
