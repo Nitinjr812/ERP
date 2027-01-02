@@ -3,6 +3,7 @@ import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import { ROLES } from "./access.js";
 import { clearSession, fail, h, need, requireAuth, setSession } from "./http.js";
+import { cloudUrl } from "./cloudinary.js";
 import { FileDoc } from "./models.js";
 import { runUnscoped } from "./context.js";
 import { mailEnabled } from "./mail.js";
@@ -97,6 +98,12 @@ api.get("/files/:name", h(async (req, res) => {
   // and access is decided by branch: branch staff get their own branch's photos only, a Super Admin may open any.
   const f = await runUnscoped(async () => FileDoc.findById(req.params.name));
   if (!f || (req.user!.role !== "Super Admin" && f.branchId !== req.user!.branchId)) fail("Not found.", 404);
+  if (f!.cloud) {
+    const url = cloudUrl(f!.cloud, req.params.name.split(".").pop()!);
+    if (!url) fail("Photo storage is not configured.", 500);
+    res.set("Cache-Control", "private, max-age=86400");
+    return void res.redirect(302, url!);
+  }
   res.set({ "Content-Type": f!.contentType, "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" });
   res.send(f!.data);
 }));

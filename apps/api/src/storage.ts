@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { cloudUpload } from "./cloudinary.js";
 import { fail } from "./http.js";
 import { FileDoc } from "./models.js";
 
@@ -22,7 +23,8 @@ export async function saveImage(v?: string | null): Promise<string | undefined> 
   const buf = Buffer.from(m![2], "base64");
   if (buf.length > MAX_BYTES) fail("Image must be under 3 MB.");
   if (!SIGS[m![1]](buf)) fail("That file is not a valid image.");
-  const name = `${crypto.randomUUID()}.${EXT[m![1]]}`;
-  await FileDoc.create({ _id: name, contentType: m![1], size: buf.length, data: buf, createdAt: new Date() });
+  const id = crypto.randomUUID(), name = `${id}.${EXT[m![1]]}`;
+  const cloud = await cloudUpload(v, id);
+  await FileDoc.create({ _id: name, contentType: m![1], size: buf.length, ...(cloud ? { cloud } : { data: buf }), createdAt: new Date() });
   return `/api/files/${name}`;
 }

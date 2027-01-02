@@ -57,7 +57,7 @@ export const CashEntry = model<any>("CashEntry", cash);
 
 export const Counter = model<any>("Counter", new Schema<any>({ _id: String, seq: Number }, { versionKey: false }));
 export const Setting = model<any>("Setting", new Schema<any>({ _id: String, data: Schema.Types.Mixed }, { versionKey: false }));
-const fdoc = new Schema<any>({ _id: String, contentType: String, size: Number, data: Buffer, createdAt: Date }, { versionKey: false });
+const fdoc = new Schema<any>({ _id: String, contentType: String, size: Number, data: Buffer, cloud: String, createdAt: Date }, { versionKey: false });
 fdoc.plugin(tenant);
 export const FileDoc = model<any>("File", fdoc); // uploaded photos, stored in the database so they work on any host and are included in backups
 export const Activity = model<any>("Activity", tsch({ user: String, text: String, at: { type: Date, index: true } }));
