@@ -1,8 +1,9 @@
 import { preUpload } from "../api";
 
 // Photos are shrunk in the browser before upload: phone cameras produce 3-8 MB images, which hosts like Vercel reject
-// (about 4.5 MB per request) and which would fill the database. 1400px on the long side is plenty for a catalogue photo.
-const MAX_INPUT_MB = 15, MAX_SIDE = 1100, QUALITY = 0.75;
+// (about 4.5 MB per request) and which would fill the database. 1100px on the long side is plenty for a catalogue photo.
+const MAX_INPUT_MB = 15;
+export const MAX_SIDE = 1100, QUALITY = 0.75;
 
 function load(f: File) {
   return new Promise<HTMLImageElement>((res, rej) => {
