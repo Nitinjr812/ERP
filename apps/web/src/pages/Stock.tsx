@@ -16,7 +16,10 @@ import NewCategory from "../components/NewCategory";
 import { area, Avatar, bad, btnG, btnP, Field, inp, Modal, PhotoInput, StateBox } from "../components/ui/kit";
 import { useAction } from "../components/ui/toast";
 import { ReportButton, SortSelect, SummaryStrip, sortBy } from "../components/ui/report";
-import { inr, type ReportTable } from "../lib/exportReport";
+import type { ReportTable } from "../lib/exportReport";
+import { stockReport } from "../lib/stockReport";
+import PeriodPicker from "../components/PeriodPicker";
+import { periodText, type Period } from "../lib/khata";
 
 const UNITS = ["pcs", "meters", "rolls", "kg", "sets", "boxes"];
 const KEYS = [["stock"], ["movements"], ["dashboard"]];
@@ -164,8 +167,7 @@ export default function Stock() {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("");
   const [low, setLow] = useState(false);
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [period, setPeriod] = useState<Period>({ from: "", to: "" });
   const [form, setForm] = useState<StockItem | "new" | null>(null);
   const [move, setMove] = useState<{ item: StockItem; kind: "in" | "out" } | null>(null);
   const [hist, setHist] = useState<StockItem | null>(null);
@@ -173,26 +175,17 @@ export default function Stock() {
   const [sort, setSort] = useState("az");
 
   const all = data ?? [];
-  const filtered = all.filter((i) => (!cat || i.category === cat) && (!low || i.qty < i.min) && `${i.name} ${i.code} ${i.designNo ?? ""}`.toLowerCase().includes(q.toLowerCase()) && (!from || inputDate(i.createdAt) >= from) && (!to || inputDate(i.createdAt) <= to));
+  const filtered = all.filter((i) => (!cat || i.category === cat) && (!low || i.qty < i.min) && `${i.name} ${i.code} ${i.designNo ?? ""}`.toLowerCase().includes(q.toLowerCase()));
   const lowCount = all.filter((i) => i.qty < i.min).length;
   const byDesign = all.filter((i) => i.designNo).sort((a, b) => a.designNo!.localeCompare(b.designNo!));
   const rows = sortBy(filtered, sort, (i) => i.name, (i) => i.qty * i.purchaseRate, (i) => i.createdAt);
   const costValue = all.reduce((s, i) => s + i.qty * i.purchaseRate, 0);
   const sellValue = all.reduce((s, i) => s + i.qty * i.sellingRate, 0);
-  const [opt, setOpt] = useState({ value: true, mtr: true, details: false });
-  const moves = useQuery({ queryKey: ["movements"], queryFn: api.stock.movements, enabled: opt.details });
-  // Balance is always in the report; value, meter in/out and entry details are the user's choice.
+  const [opt, setOpt] = useState({ value: true, details: false });
+  const moves = useQuery({ queryKey: ["movements", "all"], queryFn: api.stock.allMovements });
   const build = (): ReportTable => {
-    const head = ["Item", "Code", ...(opt.details ? ["Date", "Entry"] : []), ...(opt.mtr ? (opt.details ? ["In", "Out"] : ["Purchase rate"]) : []), "Balance", "Unit", ...(opt.value ? ["Value"] : [])];
-    let out: (string | number)[][];
-    if (opt.details) {
-      if (!moves.data) throw new Error("Entry details are still loading. Try again in a moment.");
-      out = rows.flatMap((i) => moves.data!.filter((m) => m.itemId === i.id).sort((a, b) => a.date.localeCompare(b.date))
-        .map((m) => [i.name, i.code, inputDate(m.date), LABEL[m.type] ?? m.type, ...(opt.mtr ? [m.qty > 0 ? m.qty : "", m.qty < 0 ? -m.qty : ""] : []), m.balanceAfter, i.unit, ...(opt.value ? [m.balanceAfter * i.purchaseRate] : [])]));
-    } else out = rows.map((i) => [i.name, i.code, ...(opt.mtr ? [i.purchaseRate] : []), i.qty, i.unit, ...(opt.value ? [i.qty * i.purchaseRate] : [])]);
-    const meters = rows.filter((i) => i.unit === "meters").reduce((s, i) => s + i.qty, 0);
-    const moneyCols = head.flatMap((c, n) => (c === "Value" || c === "Purchase rate" ? [n] : []));
-    return { title: "Stock report", subtitle: `${rows.length} items`, columns: head, rows: out, moneyCols, photos: opt.details ? undefined : rows.map((i) => i.photo), summary: [["Balance (meters)", num(meters)], ...(opt.value ? [["Stock value at cost", inr(rows.reduce((s, i) => s + i.qty * i.purchaseRate, 0))] as [string, string]] : [])] };
+    if (!moves.data) throw new Error("Stock entries are still loading. Try again in a moment.");
+    return stockReport(rows, moves.data, period, opt);
   };
 
   return (
@@ -205,7 +198,8 @@ export default function Stock() {
         </div>}
       </header>
       <SummaryStrip reportsTo="/reports?tab=stock" items={[{ label: "Money in stock (cost)", value: money(costValue) }, { label: "Stock value (selling)", value: money(sellValue), tone: "ok" }, { label: "Total quantity", value: num(all.reduce((s, i) => s + i.qty, 0)) }, { label: "Low stock items", value: String(lowCount), tone: lowCount ? "bad" : undefined }]} />
-      <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex flex-wrap items-center gap-3"><ReportButton build={build} />{([["value", "Value"], ["mtr", "Meter / rate"], ["details", "Entry details"]] as const).map(([k, l]) => <label key={k} className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={opt[k]} onChange={(e) => setOpt({ ...opt, [k]: e.target.checked })} />{l}</label>)}</div><SortSelect value={sort} onChange={setSort} modes={["az", "za", "high", "low", "new"]} /></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex flex-wrap items-center gap-3"><ReportButton build={build} />{([["value", "Balance value"], ["details", "Entry details"]] as const).map(([k, l]) => <label key={k} className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={opt[k]} onChange={(e) => setOpt({ ...opt, [k]: e.target.checked })} />{l}</label>)}</div><SortSelect value={sort} onChange={setSort} modes={["az", "za", "high", "low", "new"]} /></div>
+      <details className="glass rounded-xl border px-4 py-3"><summary className="cursor-pointer text-sm font-medium">Report dates: {periodText(period)}</summary><div className="mt-3 max-w-md"><PeriodPicker value={period} onChange={setPeriod} /></div></details>
 
       <div className="glass inline-flex rounded-xl border p-1" role="tablist">
         {([["items", "Overview"], ["moves", "Movements"], ["design", "Design-wise"]] as const).map(([k, l]) => (
@@ -230,11 +224,9 @@ export default function Stock() {
 
       {tab === "items" && (
         <>
-          <div className="grid gap-3 md:grid-cols-[1fr_200px_150px_150px]">
+          <div className="grid gap-3 md:grid-cols-[1fr_200px]">
             <div className="relative"><Search size={16} className="absolute left-3 top-3.5 text-muted" /><input className={`${inp} pl-9`} placeholder="Search name, code or design number" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search stock" /></div>
             <select className={inp} value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Category"><option value="">All categories</option>{(cats.data ?? []).map((c) => <option key={c}>{c}</option>)}</select>
-            <input className={inp} type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="Added from" />
-            <input className={inp} type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="Added to" />
           </div>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={low} onChange={(e) => setLow(e.target.checked)} />Show only low stock</label>
 

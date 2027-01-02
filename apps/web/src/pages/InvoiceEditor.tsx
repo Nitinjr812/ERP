@@ -19,7 +19,7 @@ function Editor({ initial }: { initial?: InvoiceRow }) {
   const stock = useQuery({ queryKey: ["stock"], queryFn: api.stock.list });
   const customers = useQuery({ queryKey: ["customers"], queryFn: api.customers.list });
   const settings = useQuery({ queryKey: ["settings"], queryFn: api.settings.get });
-  const [customerId, setCustomer] = useState(initial?.customerId ?? "");
+  const [customerId, setCustomer] = useState(initial?.customerId ?? new URLSearchParams(window.location.search).get("customer") ?? "");
   const [date, setDate] = useState(initial?.date.slice(0, 10) ?? todayInput());
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [lines, setLines] = useState<Line[]>(initial ? initial.items.map((l) => ({ key: l.id, itemId: l.itemId, qty: String(l.qty), rate: String(l.rate), discount: String(l.discount), taxId: l.taxId ?? "" })) : [blank()]);

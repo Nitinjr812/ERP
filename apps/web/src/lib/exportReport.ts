@@ -7,6 +7,8 @@ export interface ReportTable {
   photos?: (string | undefined)[];
   /** A picture shown beside the title, for a report about one thing (a stock item, a design). */
   headerPhoto?: string;
+  /** A report with its own PDF layout (statements, party lists, stock). Excel and print still use the table above. */
+  pdf?: () => Promise<void>;
 }
 const nf = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 /** "Rs." instead of the rupee sign: the built-in PDF fonts can't draw it. */
@@ -80,23 +82,19 @@ async function exportExcelWithPhotos(t: ReportTable) {
 }
 
 export async function exportPdf(t: ReportTable) {
+  if (t.pdf) return t.pdf();
   const photos = hasPhotos(t);
-  const [{ jsPDF }, autoTable, thumbs] = await Promise.all([import("jspdf"), import("jspdf-autotable").then((m) => m.default), needsImages(t) ? loadThumbs([...(t.photos ?? []), t.headerPhoto]) : Promise.resolve(new Map<string, Thumb>())]);
-  const cols = photos ? ["Photo", ...t.columns] : t.columns, shift = photos ? 1 : 0;
-  const doc = new jsPDF({ orientation: cols.length > 6 ? "landscape" : "portrait" });
-  doc.setFontSize(16); doc.text(t.title, 14, 16);
-  doc.setFontSize(9); doc.setTextColor(110);
-  doc.text([t.subtitle ?? "", `Generated ${new Date().toLocaleString("en-IN")}`].filter(Boolean), 14, 22);
-  doc.setTextColor(0);
-  const hp = t.headerPhoto ? thumbs.get(t.headerPhoto) : undefined;
-  if (hp) { const s = 24 / Math.max(hp.w, hp.h), pw = doc.internal.pageSize.getWidth(); doc.addImage(hp.data, "JPEG", pw - 14 - hp.w * s, 8, hp.w * s, hp.h * s); }
-  autoTable(doc, {
-    startY: 32, head: [cols], body: t.rows.map((r) => [...(photos ? [""] : []), ...r.map((v, i) => cell(t, v, i))]),
-    styles: { fontSize: 9, valign: "middle", ...(photos ? { minCellHeight: 16 } : {}) }, headStyles: { fillColor: [20, 20, 20] },
-    columnStyles: { ...(photos ? { 0: { cellWidth: 18 } } : {}), ...Object.fromEntries((t.moneyCols ?? []).map((i) => [i + shift, { halign: "right" }])) },
-    foot: t.summary?.length ? t.summary.map(([k, v]) => [k, ...Array(Math.max(cols.length - 2, 0)).fill(""), v].slice(0, cols.length)) : undefined,
-    footStyles: { fillColor: [240, 240, 240], textColor: 0 },
-    didDrawCell: (d) => {
+  const [{ gridPdf }, thumbs] = await Promise.all([import("./khataPdf"), needsImages(t) ? loadThumbs([...(t.photos ?? []), t.headerPhoto]) : Promise.resolve(new Map<string, Thumb>())]);
+  const shift = photos ? 1 : 0;
+  await gridPdf({
+    title: t.title, subtitle: t.subtitle ?? "",
+    boxes: (t.summary ?? []).map(([label, value]) => ({ label, value })),
+    head: photos ? ["Photo", ...t.columns] : t.columns,
+    body: t.rows.map((r) => [...(photos ? [""] : []), ...r.map((v) => (typeof v === "number" ? nf.format(v) : v))]),
+    rightCols: t.columns.flatMap((_, i) => (t.rows.some((r) => typeof r[i] === "number") ? [i + shift] : [])),
+    widths: photos ? { 0: 18 } : undefined, rowHeight: photos ? 16 : undefined,
+    photo: t.headerPhoto ? thumbs.get(t.headerPhoto) : undefined,
+    drawCell: (d, doc) => {
       if (!photos || d.section !== "body" || d.column.index !== 0) return;
       const th = t.photos?.[d.row.index] ? thumbs.get(t.photos[d.row.index]!) : undefined;
       if (!th) return;
@@ -104,7 +102,6 @@ export async function exportPdf(t: ReportTable) {
       doc.addImage(th.data, "JPEG", d.cell.x + 2, d.cell.y + 1.5, th.w * s, th.h * s);
     },
   });
-  doc.save(`${fileName(t)}.pdf`);
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);

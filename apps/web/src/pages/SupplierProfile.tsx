@@ -1,21 +1,23 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { api, type EntryInput } from "../api";
 import type { LedgerRow, PayMethod, SupplierPayment, Supplier, SupplierRow } from "../api/types";
 import { useAuth } from "../auth/AuthProvider";
 import { can } from "../lib/permissions";
-import { inputDate, money, num, shortDate, todayInput } from "../lib/format";
-import { Badge, Panel, Row, Skeleton } from "../components/ui";
-import { Avatar, btnG, btnP, Confirm, Field, inp, Modal, StateBox } from "../components/ui/kit";
+import { inputDate, money, todayInput } from "../lib/format";
+import { Skeleton } from "../components/ui";
+import { btnG, btnP, Confirm, Field, inp, Modal, StateBox } from "../components/ui/kit";
 import { useAction, useToast } from "../components/ui/toast";
 import { SupplierForm } from "./Suppliers";
+import PartyLedger from "../components/PartyLedger";
+import { supplierLines, type Line } from "../lib/khata";
 
 type Data = { supplier: Supplier; ledger: LedgerRow[]; payments: SupplierPayment[]; totals: { work: number; paid: number; outstanding: number } };
 type Editing = { kind: "gave" | "got"; id?: string; amount?: number; date?: string; note?: string; method?: PayMethod };
 
-function EntryForm({ supplierId, entry, onClose }: { supplierId: string; entry: Editing; onClose: () => void }) {
+function EntryForm({ supplierId, entry, onClose, onDelete }: { supplierId: string; entry: Editing; onClose: () => void; onDelete: () => void }) {
   const qc = useQueryClient();
   const { toast } = useToast();
   const [amount, setAmount] = useState(entry.amount ? String(entry.amount) : "");
@@ -55,7 +57,7 @@ function EntryForm({ supplierId, entry, onClose }: { supplierId: string; entry: 
         <Field label="Note"><input className={inp} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
         {!gave && !entry.id && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={cash} onChange={(e) => setCash(e.target.checked)} />I received money (add to cash book)</label>}
         {(gave || cash) && <Field label="Mode"><select className={inp} value={method} onChange={(e) => setMethod(e.target.value as PayMethod)}>{["Cash", "UPI", "Bank", "Cheque"].map((m) => <option key={m}>{m}</option>)}</select></Field>}
-        <div className="flex justify-end gap-2"><button type="button" className={btnG} onClick={onClose}>Cancel</button><button className={btnP}>Save</button></div>
+        <div className="flex justify-end gap-2">{entry.id && <button type="button" className={`${btnG} mr-auto`} onClick={onDelete}><Trash2 size={15} />Delete</button>}<button type="button" className={btnG} onClick={onClose}>Cancel</button><button className={btnP}>Save</button></div>
       </form>
     </Modal>
   );
@@ -68,62 +70,26 @@ export default function SupplierProfile() {
   const [edit, setEdit] = useState(false);
   const [entry, setEntry] = useState<Editing | null>(null);
   const remove = useAction((x: { id: string; kind: "gave" | "got" }) => (x.kind === "gave" ? api.entries.removePayment(x.id) : api.entries.removeGot(x.id)), { keys: [["supplier"], ["suppliers"], ["cashbook"], ["dashboard"]], ok: "Entry deleted" });
-  const tools = (e: Editing) => can(user?.role, "suppliers.pay") && e.id !== "saving" && (
-    <span className="mt-1 flex justify-end gap-3">
-      <button aria-label="Edit entry" className="p-1 text-muted" onClick={() => setEntry(e)}><Pencil size={14} /></button>
-      <button aria-label="Delete entry" className="p-1 text-muted" disabled={remove.isPending} onClick={() => setDoomed({ id: e.id!, kind: e.kind })}><Trash2 size={14} /></button>
-    </span>
-  );
   const [doomed, setDoomed] = useState<{ id: string; kind: "gave" | "got" } | null>(null);
   if (isLoading) return <Skeleton className="h-64" />;
   if (isError || !data) return <StateBox kind="error" text="This supplier could not be loaded." onRetry={refetch} />;
   const { supplier: s, ledger, payments, totals } = data;
+  const pay = can(user?.role, "suppliers.pay");
+  // Payments and typed-in entries open for editing; design work and purchases open their own page.
+  const openEntry = (l: Line) => {
+    if (!pay || (l.kind !== "pay" && l.kind !== "manual")) return false;
+    const p = payments.find((x) => x.id === l.id);
+    setEntry({ kind: l.kind === "pay" ? "gave" : "got", id: l.id, amount: l.gave || l.got, date: l.date, note: l.label, method: p?.method });
+    return true;
+  };
 
   return (
-    <div className="space-y-5">
-      <Link to="/parties?tab=suppliers" className="inline-flex items-center gap-1 text-sm text-muted hover:text-fg"><ArrowLeft size={16} />Parties</Link>
-      <header className="flex items-start justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <Avatar name={s.name} src={s.photo} size={56} />
-          <div><h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{s.name}</h1><p className="text-sm text-muted">{s.category} · {s.phone}{s.address ? ` · ${s.address}` : ""}</p></div>
-        </div>
-        <div className="flex gap-2">
-          <button className={btnG} onClick={() => setEdit(true)} aria-label="Edit supplier"><Pencil size={15} /></button>
-        </div>
-      </header>
-      {s.notes && <p className="glass rounded-xl border px-4 py-3 text-sm">{s.notes}</p>}
-
-      <div className="grid grid-cols-3 gap-2 sm:gap-3">
-        {[["Total work", totals.work], ["Paid", totals.paid], ["Outstanding", totals.outstanding]].map(([l, v], i) => (
-          <div key={l as string} className="glass min-w-0 rounded-2xl border p-2.5 sm:p-4"><p className="text-xs text-muted">{l}</p>
-            <p className="mt-1.5 text-[13px] font-semibold tabular-nums [overflow-wrap:anywhere] sm:text-lg md:text-xl" style={i === 2 && totals.outstanding > 0 ? { color: "var(--warn)" } : undefined}>{money(v as number)}</p></div>
-        ))}
-      </div>
-
-      {can(user?.role, "suppliers.pay") && (
-        <div className="grid grid-cols-2 gap-3">
-          <button className="h-12 rounded-xl text-sm font-semibold text-white" style={{ background: "var(--bad)" }} onClick={() => setEntry({ kind: "gave" })}>You gave ₹</button>
-          <button className="h-12 rounded-xl text-sm font-semibold text-white" style={{ background: "var(--ok)" }} onClick={() => setEntry({ kind: "got" })}>You got ₹</button>
-        </div>
-      )}
-      <Panel title="Work ledger">
-        {ledger.length === 0 ? <p className="py-6 text-center text-sm text-muted">No work entries yet. They appear here when this supplier is chosen on a production stage.</p> : (
-          <ul>{ledger.map((l) => (
-            <Row key={l.id}
-              title={<span className={l.status === "cancelled" ? "line-through opacity-60" : ""}>{l.kind === "purchase" && l.purchaseId ? <Link to={`/billing/purchase/${l.purchaseId}`} className="hover:underline">{l.designNo} · Purchase</Link> : <>{l.designNo} · {l.stage}</>}</span>}
-              sub={l.kind === "manual" ? `${shortDate(l.date)}${l.notes ? ` · ${l.notes}` : ""}` : l.kind === "purchase" ? <Link to={`/billing/purchase/${l.purchaseId}`} className="block">{`${shortDate(l.date)} · Purchase of ${num(l.qty)} units · ${money(l.amount)} · Open ›`}</Link> : `${shortDate(l.date)} · ${num(l.qty)} × ₹${l.rate} = ${money(l.amount)}`}
-              right={l.status === "cancelled" ? <Badge tone="bad">Reversed</Badge> : <><p className="font-medium tabular-nums">{money(l.amount)}</p><p className="text-xs text-muted">Paid {money(l.paid)} · Due {money(l.outstanding)}</p>{l.kind === "manual" && tools({ kind: "got", id: l.id, amount: l.amount, date: l.date, note: l.notes })}</>} />
-          ))}</ul>
-        )}
-      </Panel>
-      <Panel title="Payments">
-        {payments.length === 0 ? <p className="py-6 text-center text-sm text-muted">No payments recorded yet.</p> : (
-          <ul>{payments.map((p) => <Row key={p.id} title={money(p.amount)} sub={`${shortDate(p.date)}${p.note ? ` · ${p.note}` : ""}`} right={<><Badge tone={p.ledgerId ? "ok" : "muted"}>{p.ledgerId ? "Linked to work" : "On account"}</Badge>{tools({ kind: "gave", id: p.id, amount: p.amount, date: p.date, note: p.note, method: p.method })}</>} />)}</ul>
-        )}
-      </Panel>
+    <PartyLedger name={s.name} kind="Supplier" phone={s.phone} photo={s.photo} back="/parties?tab=suppliers" lines={supplierLines(ledger, payments)}
+      onSettings={() => setEdit(true)} onGave={pay ? () => setEntry({ kind: "gave" }) : undefined} onGot={pay ? () => setEntry({ kind: "got" }) : undefined} onOpen={openEntry}>
+      {s.notes && <p className="glass mt-3 rounded-xl border px-4 py-3 text-sm">{s.notes}</p>}
       {edit && <SupplierForm initial={{ ...s, ...totals } as SupplierRow} onClose={() => setEdit(false)} />}
-      {entry && <EntryForm supplierId={s.id} entry={entry} onClose={() => setEntry(null)} />}
+      {entry && <EntryForm supplierId={s.id} entry={entry} onClose={() => setEntry(null)} onDelete={() => { setDoomed({ id: entry.id!, kind: entry.kind }); setEntry(null); }} />}
       {doomed && <Confirm title="Delete entry?" body="This also removes it from the cash book and changes the balance." label="Delete" danger onClose={() => setDoomed(null)} onConfirm={() => { remove.mutate(doomed); setDoomed(null); }} />}
-    </div>
+    </PartyLedger>
   );
 }

@@ -89,8 +89,8 @@ export const stock = {
       await applyMovement(session, id, v.kind, v.kind === "in" ? v.qty : -v.qty, "manual", uid(), { note: note || undefined, allowNegative: short, by: actor.name });
     });
   },
-  async movements() {
-    const [mv, items] = await Promise.all([StockMovement.find().sort({ date: -1 }).limit(2000), StockItem.find()]);
+  async movements(all = false) {
+    const [mv, items] = await Promise.all([StockMovement.find().sort({ date: -1 }).limit(all ? 0 : 2000), StockItem.find()]);
     const by = new Map(items.map((i) => [String(i._id), i]));
     return mv.map((x) => { const it: any = by.get(x.itemId); return { ...x.toJSON(), itemName: it?.name ?? "Deleted item", itemCode: it?.code ?? "", unit: it?.unit ?? "" }; });
   },

@@ -167,7 +167,7 @@ api.get("/stock", h(() => stock.list()));
 api.post("/stock", need("stock.manage"), h((req) => stock.create(S.item.parse(req.body), req.user!)));
 api.get("/stock-categories", h(() => stock.categories()));
 api.post("/stock-categories", need("stock.manage"), h((req) => stock.addCategory(S.name.parse(req.body).name, req.user!)));
-api.get("/stock-movements", h(() => stock.movements()));
+api.get("/stock-movements", h((req) => stock.movements(req.query.all === "1")));
 api.put("/stock/:id", need("stock.manage"), h((req) => stock.update(req.params.id, S.item.omit({ openingQty: true }).parse(req.body), req.user!)));
 api.post("/stock/:id/move", need("stock.manage"), h((req) => stock.move(req.params.id, S.move.parse(req.body), req.user!)));
 

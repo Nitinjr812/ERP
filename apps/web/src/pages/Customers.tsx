@@ -16,8 +16,10 @@ import { Skeleton } from "../components/ui";
 import { area, btnG, btnP, Confirm, Field, inp, Modal, StateBox } from "../components/ui/kit";
 import { useAction } from "../components/ui/toast";
 import { ReportButton, SortSelect, SummaryStrip, sortBy } from "../components/ui/report";
-import { partyEntries } from "../lib/partyReport";
-import { inr, type ReportTable } from "../lib/exportReport";
+import { partyReport } from "../lib/partyReport";
+import PeriodPicker from "../components/PeriodPicker";
+import { periodText, type Period } from "../lib/khata";
+import type { ReportTable } from "../lib/exportReport";
 
 const phone = z.string().trim().regex(/^[0-9+\-\s]{7,15}$/, "Enter a valid phone number");
 const schema = z.object({
@@ -79,14 +81,9 @@ export default function Customers({ embedded = false, summary }: { embedded?: bo
   const rows = sortBy(filtered, sort, (c) => c.name, (c) => c.outstanding, (c) => c.createdAt);
   const toGet = all.reduce((s, c) => s + c.outstanding, 0);
   const [details, setDetails] = useState(false);
-  const full = useQuery({ queryKey: ["reports"], queryFn: api.reports.data, enabled: details });
-  const build = (): ReportTable => {
-    if (details) {
-      if (!full.data) throw new Error("Entry details are still loading. Try again in a moment.");
-      return partyEntries(full.data, "customers", rows);
-    }
-    return ({ title: "Customers report", subtitle: `${rows.length} customers`, columns: ["Customer", "Phone", "City", "Total sales", "Outstanding"], rows: rows.map((c) => [c.name, c.phone, c.city, c.totalSales, c.outstanding]), moneyCols: [3, 4], summary: [["You will get", inr(toGet)]] });
-  };
+  const [period, setPeriod] = useState<Period>({ from: "", to: "" });
+  const full = useQuery({ queryKey: ["reports"], queryFn: api.reports.data, enabled: details || !!(period.from || period.to) });
+  const build = (): ReportTable => partyReport("customers", rows.map((c) => ({ id: c.id, name: c.name, details: [c.city, c.phone].filter(Boolean).join(" · "), outstanding: c.outstanding })), period, details, full.data);
 
   return (
     <div className="space-y-5">
@@ -96,6 +93,7 @@ export default function Customers({ embedded = false, summary }: { embedded?: bo
       </header>
       {embedded ? summary : <SummaryStrip reportsTo="/reports?tab=customers" items={[{ label: "You will get", value: money(toGet), tone: "ok" }, { label: "Total sales", value: money(all.reduce((s, c) => s + c.totalSales, 0)) }, { label: "Customers", value: String(all.length) }]} />}
       <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex flex-wrap items-center gap-3"><ReportButton build={build} />{can(user?.role, "reports.view") && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={details} onChange={(e) => setDetails(e.target.checked)} />Include entry details</label>}</div><SortSelect value={sort} onChange={setSort} modes={["az", "za", "high", "low", "new"]} /></div>
+      {can(user?.role, "reports.view") && <details className="glass rounded-xl border px-4 py-3"><summary className="cursor-pointer text-sm font-medium">Download dates: {periodText(period)}</summary><div className="mt-3 max-w-md"><PeriodPicker value={period} onChange={setPeriod} /></div></details>}
 
       <div className="relative">
         <Search size={16} className="absolute left-3 top-3.5 text-muted" />

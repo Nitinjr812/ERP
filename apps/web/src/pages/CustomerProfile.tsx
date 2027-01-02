@@ -1,21 +1,26 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Pencil, Phone, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { api } from "../api";
-import { Badge, Panel, Row, Skeleton } from "../components/ui";
-import { btnG, Confirm, StateBox } from "../components/ui/kit";
-import { money, shortDate } from "../lib/format";
+import { Badge, Panel, Skeleton } from "../components/ui";
+import { btnG, btnP, Confirm, Field, inp, Modal, StateBox } from "../components/ui/kit";
+import { money, shortDate, todayInput } from "../lib/format";
 import { useAuth } from "../auth/AuthProvider";
 import { useAction } from "../components/ui/toast";
 import { BILL_KEYS } from "../lib/billKeys";
 import { can } from "../lib/permissions";
 import { CustomerForm } from "./Customers";
+import PartyLedger from "../components/PartyLedger";
+import { customerLines } from "../lib/khata";
+import type { InvoiceRow, PayMethod } from "../api/types";
 
 export default function CustomerProfile() {
   const { id = "" } = useParams();
   const { data, isLoading, isError, refetch } = useQuery({ queryKey: ["customer", id], queryFn: () => api.customers.get(id) });
   const [edit, setEdit] = useState(false);
+  const [receive, setReceive] = useState(false);
+  const nav = useNavigate();
 
   const { user } = useAuth();
   const [doomed, setDoomed] = useState<{ id: string; no: string } | null>(null);
@@ -23,43 +28,19 @@ export default function CustomerProfile() {
   if (isLoading) return <Skeleton className="h-64" />;
   if (isError || !data) return <StateBox kind="error" text="This customer could not be loaded." onRetry={refetch} />;
   const { customer: c, invoices, totals } = data;
-  const history = invoices.flatMap((i) => [
-    { id: i.id, bill: i.id, date: i.date, text: `Invoice ${i.no}`, amount: i.total, kind: "bill" as const },
-    ...i.payments.map((p) => ({ id: p.id, bill: i.id, date: p.date, text: `Payment received for ${i.no}`, amount: p.amount, kind: "pay" as const })),
-  ]);
+  const pay = can(user?.role, "billing.payment");
+  const due = invoices.filter((i) => i.status === "confirmed" && i.outstanding > 0).sort((a, b) => a.date.localeCompare(b.date));
 
   return (
-    <div className="space-y-5">
-      <Link to="/parties" className="inline-flex items-center gap-1 text-sm text-muted hover:text-fg"><ArrowLeft size={16} />Parties</Link>
-      <header className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">{c.name}</h1>
-          <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-muted">
-            <span className="inline-flex items-center gap-1"><Phone size={14} />{c.phone}</span>
-            {c.altPhone && <span>{c.altPhone}</span>}{c.city && <span>{c.city}</span>}
-          </p>
-        </div>
-        <button className={btnG} onClick={() => setEdit(true)}><Pencil size={15} />Edit</button>
-      </header>
-
-      <div className="grid grid-cols-3 gap-2 sm:gap-3">
-        {[["Total sales", totals.totalSales], ["Total paid", totals.paid], ["Outstanding", totals.outstanding]].map(([l, v], i) => (
-          <div key={l as string} className="glass min-w-0 rounded-2xl border p-2.5 sm:p-4">
-            <p className="text-xs text-muted">{l}</p>
-            <p className="mt-1.5 text-[13px] font-semibold tabular-nums [overflow-wrap:anywhere] sm:text-lg md:text-xl" style={i === 2 && totals.outstanding > 0 ? { color: "var(--warn)" } : undefined}>{money(v as number)}</p>
-          </div>
-        ))}
-      </div>
-
-      {(c.business || c.address || c.notes) && (
-        <Panel title="Details">
-          <dl className="grid gap-3 text-sm sm:grid-cols-3">
-            {[["Business", c.business], ["Address", c.address], ["Notes", c.notes]].map(([k, v]) => v && <div key={k}><dt className="text-xs text-muted">{k}</dt><dd>{v}</dd></div>)}
-          </dl>
-        </Panel>
-      )}
-
-      <div className="grid gap-4 lg:grid-cols-2">
+    <PartyLedger name={c.name} kind="Customer" phone={c.phone} back="/parties" lines={customerLines(invoices)} onSettings={() => setEdit(true)}
+      onGave={can(user?.role, "billing.create") ? () => nav(`/billing/new?customer=${c.id}`) : undefined}
+      onGot={pay && due.length ? () => setReceive(true) : undefined}>
+      <details className="glass mt-3 rounded-xl border px-4 py-3">
+        <summary className="cursor-pointer text-sm font-medium">Bills and details ({invoices.length})</summary>
+        <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
+          {[["Alternate phone", c.altPhone], ["City", c.city], ["Business", c.business], ["Address", c.address], ["Notes", c.notes]].map(([k, v]) => v && <div key={k}><dt className="text-xs text-muted">{k}</dt><dd>{v}</dd></div>)}
+        </dl>
+        <div className="mt-3">
         <Panel title="Previous bills">
           {invoices.length === 0 ? <p className="py-6 text-center text-sm text-muted">No bills for this customer yet.</p> : (
             <ul>{invoices.map((i) => (
@@ -74,16 +55,35 @@ export default function CustomerProfile() {
             ))}</ul>
           )}
         </Panel>
-        <Panel title="Transaction history">
-          {history.length === 0 ? <p className="py-6 text-center text-sm text-muted">No transactions yet.</p> : (
-            <ul>{history.map((h) => (
-              <Row key={h.id} title={<Link to={`/billing/${h.bill}`}>{h.text}</Link>} sub={shortDate(h.date)} right={<span className="font-medium tabular-nums" style={{ color: h.kind === "pay" ? "var(--ok)" : undefined }}>{h.kind === "pay" ? "-" : "+"}{money(h.amount)}</span>} />
-            ))}</ul>
-          )}
-        </Panel>
-      </div>
+        </div>
+      </details>
+      {receive && <Receive bills={due} onClose={() => setReceive(false)} />}
       {doomed && <Confirm title="Delete bill" danger label="Delete" busy={del.isPending} onClose={() => setDoomed(null)} onConfirm={() => del.mutate(doomed.id)} body={`Delete ${doomed.no} for good? Stock is put back and its payments are removed from the cash book.`} />}
       {edit && <CustomerForm initial={{ ...c, totalSales: totals.totalSales, outstanding: totals.outstanding }} onClose={() => setEdit(false)} />}
-    </div>
+    </PartyLedger>
+  );
+}
+
+/** "You got": money received against one of the customer's unpaid bills (oldest chosen first). */
+function Receive({ bills, onClose }: { bills: InvoiceRow[]; onClose: () => void }) {
+  const [billId, setBill] = useState(bills[0].id);
+  const [amount, setAmount] = useState("");
+  const [date, setDate] = useState(todayInput());
+  const [method, setMethod] = useState<PayMethod>("Cash");
+  const [note, setNote] = useState("");
+  const [err, setErr] = useState("");
+  const bill = bills.find((b) => b.id === billId) ?? bills[0];
+  const save = useAction(() => api.invoices.addPayment(bill.id, { amount: Number(amount), date, method, note: note || undefined }), { keys: BILL_KEYS, ok: "Payment saved", done: onClose });
+  return (
+    <Modal title="You got" onClose={onClose}>
+      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (!(Number(amount) > 0) || Number(amount) > bill.outstanding + 0.005) return setErr(`Enter an amount up to ${money(bill.outstanding)}, the amount due on this bill.`); setErr(""); save.mutate(undefined); }}>
+        <Field label="Against bill"><select className={inp} value={billId} onChange={(e) => setBill(e.target.value)}>{bills.map((b) => <option key={b.id} value={b.id}>{b.no} · due {money(b.outstanding)}</option>)}</select></Field>
+        <Field label="Amount (₹)" error={err}><input autoFocus className={inp} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
+        <Field label="Date"><input className={inp} type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+        <Field label="Mode"><select className={inp} value={method} onChange={(e) => setMethod(e.target.value as PayMethod)}>{["Cash", "UPI", "Bank", "Cheque"].map((m) => <option key={m}>{m}</option>)}</select></Field>
+        <Field label="Note"><input className={inp} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+        <div className="flex justify-end gap-2"><button type="button" className={btnG} onClick={onClose}>Cancel</button><button className={btnP} disabled={save.isPending}>Save</button></div>
+      </form>
+    </Modal>
   );
 }

@@ -122,6 +122,8 @@ export const api = {
     update: (id: string, v: Omit<StockInput, "openingQty">) => put<void>(`/stock/${id}`, v),
     move: (id: string, v: { kind: "in" | "out"; qty: number; note?: string; override?: { reason: string } }) => post<void>(`/stock/${id}/move`, v),
     movements: () => get<MovementRow[]>("/stock-movements"),
+    /** Every movement, for reports that work out opening balances. */
+    allMovements: () => get<MovementRow[]>("/stock-movements?all=1"),
   },
   invoices: {
     list: () => get<InvoiceRow[]>("/invoices"),
