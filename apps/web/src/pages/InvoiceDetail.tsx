@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, CheckCircle2, Download, Pencil, Printer, Undo2, Wallet, XCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Download, Pencil, Printer, Trash2, Undo2, Wallet, XCircle } from "lucide-react";
 import { api } from "../api";
 import type { InvoiceRow, PayMethod } from "../api/types";
 import { useAuth } from "../auth/AuthProvider";
@@ -9,6 +9,7 @@ import { can } from "../lib/permissions";
 import { dateTime, money, num, shortDate, todayInput } from "../lib/format";
 import { Badge, Panel, Row, Skeleton } from "../components/ui";
 import { bad, btnG, btnP, Confirm, Field, inp, Modal, StateBox } from "../components/ui/kit";
+import { BILL_KEYS } from "../lib/billKeys";
 import { useAction, useToast } from "../components/ui/toast";
 import { payTone, statusTone } from "./Billing";
 
@@ -79,6 +80,9 @@ export default function InvoiceDetail() {
   const confirm = useAction((r?: string) => api.invoices.confirm(id, r ? { reason: r } : undefined), { keys: KEYS, ok: "Invoice confirmed and stock updated", done: close });
   const cancel = useAction(() => api.invoices.cancel(id), { keys: KEYS, ok: "Invoice cancelled and stock restored", done: close });
 
+  const nav = useNavigate();
+  const [doomed, setDoomed] = useState(false);
+  const del = useAction(() => api.invoices.remove(id), { keys: BILL_KEYS.filter((k) => k[0] !== "invoice"), ok: "Bill deleted", done: () => nav("/billing") });
   if (isLoading) return <Skeleton className="h-96" />;
   if (isError || !inv) return <StateBox kind="error" text="This invoice could not be loaded." onRetry={refetch} />;
 
@@ -95,11 +99,12 @@ export default function InvoiceDetail() {
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <div className="flex items-center gap-2"><Badge tone={statusTone(inv)}>{inv.status[0].toUpperCase() + inv.status.slice(1)}</Badge>{inv.status === "confirmed" && <Badge tone={payTone(inv.payStatus)}>{inv.payStatus}</Badge>}</div>
         <div className="flex flex-wrap gap-2">
-          {inv.status === "draft" && can(role, "billing.create") && <Link to={`/billing/${inv.id}/edit`} className={btnG}><Pencil size={15} />Edit</Link>}
+          {inv.status !== "cancelled" && !inv.returns.length && can(role, inv.status === "draft" ? "billing.create" : "billing.confirm") && <Link to={`/billing/${inv.id}/edit`} className={btnG}><Pencil size={15} />Edit</Link>}
           {inv.status === "draft" && can(role, "billing.confirm") && <button className={btnP} onClick={() => setDlg("confirm")}><CheckCircle2 size={15} />Confirm invoice</button>}
           {inv.status === "confirmed" && inv.outstanding > 0 && can(role, "billing.payment") && <button className={btnP} onClick={() => setDlg("pay")}><Wallet size={15} />Add payment</button>}
           {inv.status === "confirmed" && can(role, "billing.return") && <button className={btnG} onClick={() => setDlg("return")}><Undo2 size={15} />Return</button>}
           {inv.status === "confirmed" && can(role, "billing.cancel") && <button className={btnG} onClick={() => setDlg("cancel")}><XCircle size={15} />Cancel</button>}
+          {can(role, "billing.cancel") && <button className={btnG} style={bad} onClick={() => setDoomed(true)}><Trash2 size={15} />Delete</button>}
           <button className={btnG} onClick={() => window.print()}><Printer size={15} />Print</button>
           <button className={btnG} onClick={() => { toast("In the print window, choose Save as PDF."); setTimeout(() => window.print(), 300); }}><Download size={15} />PDF</button>
         </div>
@@ -169,6 +174,7 @@ export default function InvoiceDetail() {
         </Modal>
       )}
       {dlg === "cancel" && <Confirm title="Cancel invoice" danger label="Cancel invoice" busy={cancel.isPending} onClose={close} onConfirm={() => cancel.mutate(undefined)} body={`Cancel ${inv.no}? The sold quantities go back into stock. Invoices with payments or returns can't be cancelled.`} />}
+      {doomed && <Confirm title="Delete bill" danger label="Delete" busy={del.isPending} onClose={() => setDoomed(false)} onConfirm={() => del.mutate(undefined)} body={`Delete ${inv.no} for good? Stock is put back and its payments are removed from the cash book.`} />}
       {dlg === "pay" && <PaymentForm inv={inv} onClose={close} />}
       {dlg === "return" && <ReturnForm inv={inv} onClose={close} />}
     </div>

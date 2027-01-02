@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { Ledger, Purchase, StockItem, Supplier, SupplierPayment, nextSeq } from "../models.js";
+import { CashEntry, Ledger, Purchase, StockItem, Supplier, SupplierPayment, nextSeq } from "../models.js";
 import { tx } from "../db.js";
 import { r2, sum } from "../calc.js";
 import { fail, type Actor } from "../http.js";
@@ -87,6 +87,48 @@ export const purchases = {
       const [supplier, led] = await Promise.all([Supplier.findById(p!.supplierId).session(session), Ledger.findOne({ stageId: `purchase:${p!._id}` }).session(session)]);
       await payOn(session, p, led, supplier, v, actor);
       await p!.save({ session }); await act(actor, `Paid ${v.amount} on ${p!.no}`);
+    });
+  },
+  /** Change date, note, quantities or rates. Lines left out are removed. Stock moves by the difference. */
+  async update(id: string, v: { date: string; notes?: string; items: { id: string; qty: number; rate: number }[] }, actor: Actor) {
+    const date = new Date(v.date);
+    if (isNaN(+date)) fail("Choose a valid date.");
+    const stamp = `${id}:${uid()}`;
+    return tx(async (session) => {
+      const p = await Purchase.findById(id).session(session);
+      if (!p) fail("Purchase not found.", 404);
+      if (p!.status !== "confirmed") fail("A cancelled purchase can't be edited.");
+      const want = new Map(v.items.map((x) => [x.id, x]));
+      const diff = new Map<string, number>();
+      for (const l of p!.items) diff.set(l.itemId, r2((diff.get(l.itemId) ?? 0) - l.qty));
+      const lines = p!.items.filter((l: any) => want.has(l.id)).map((l: any) => { const n = want.get(l.id)!; return { ...(l.toObject?.() ?? l), qty: n.qty, rate: n.rate, total: r2(n.qty * n.rate) }; });
+      if (!lines.length) fail("Keep at least one item, or delete the purchase.");
+      for (const l of lines) diff.set(l.itemId, r2((diff.get(l.itemId) ?? 0) + l.qty));
+      const total = r2(sum(lines.map((l: any) => l.total)));
+      if (total + 0.005 < paidOf(p)) fail("The new total is less than what is already paid.");
+      for (const [itemId, q] of diff) if (q) await applyMovement(session, itemId, q > 0 ? "purchase" : "purchase_cancel", q, "purchase-edit", stamp, { note: p!.no, by: actor.name });
+      Object.assign(p!, { date, notes: v.notes || undefined, items: lines, total });
+      await p!.save({ session });
+      await Ledger.updateOne({ stageId: `purchase:${id}` }, { $set: { date, amount: total, qty: r2(sum(lines.map((l: any) => l.qty))) } }, { session });
+      await act(actor, `Edited purchase ${p!.no}`);
+    });
+  },
+  /** Removes a purchase completely, with its stock, its amount owed and its payments. */
+  async remove(id: string, actor: Actor) {
+    return tx(async (session) => {
+      const p = await Purchase.findById(id).session(session);
+      if (!p) fail("Purchase not found.", 404);
+      if (p!.status === "confirmed") {
+        const by = new Map<string, number>();
+        for (const l of p!.items) by.set(l.itemId, r2((by.get(l.itemId) ?? 0) + l.qty));
+        for (const [itemId, q] of by) await applyMovement(session, itemId, "purchase_cancel", -q, "purchase-delete", id, { note: p!.no, by: actor.name });
+      }
+      const pays = p!.payments.map((x: any) => x.id);
+      await CashEntry.deleteMany({ source: "supplier-payment", sourceId: { $in: pays } }, { session });
+      await SupplierPayment.deleteMany({ _id: { $in: pays } }, { session });
+      const led = await Ledger.findOne({ stageId: `purchase:${id}` }).session(session);
+      if (led) { await SupplierPayment.updateMany({ ledgerId: String(led._id) }, { $unset: { ledgerId: 1 } }, { session }); await led.deleteOne({ session }); }
+      await p!.deleteOne({ session }); await act(actor, `Deleted purchase ${p!.no}`);
     });
   },
   /** Undo a purchase: the goods leave stock again and the amount owed to the supplier is reversed. Only possible while nothing has been paid. */

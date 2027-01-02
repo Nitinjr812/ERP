@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { Activity, Attendance, CashEntry, Design, Ledger, Purchase, Supplier, SupplierPayment } from "../models.js";
+import { Activity, Attendance, CashEntry, Ledger, Purchase, Supplier, SupplierPayment } from "../models.js";
 import { tx } from "../db.js";
 import { r2, sum } from "../calc.js";
 import { fail, type Actor } from "../http.js";
@@ -85,9 +85,8 @@ async function dropPayments(session: any, pays: any[]) {
   await SupplierPayment.deleteMany({ _id: { $in: ids } }, { session });
 }
 
-export type CleanWhat = "cashbook" | "supplier" | "attendance" | "activity" | "design";
-/** Deletes old records of one kind between two days (current branch only). Bills, purchases and stock are left alone because balances depend on them.
- * Deleting designs removes only the design book records: supplier amounts and stock stay as they are. */
+export type CleanWhat = "cashbook" | "supplier" | "attendance" | "activity";
+/** Deletes old records of one kind between two days (current branch only). Bills, purchases, stock and designs are left alone because balances depend on them. */
 export async function cleanup(v: { what: CleanWhat; from: string; to: string; dryRun: boolean }, actor: Actor) {
   if (actor.role !== "Super Admin") fail("Only a Super Admin can delete data.", 403);
   const range = { $gte: day(`${v.from}T00:00:00+05:30`), $lte: day(`${v.to}T23:59:59.999+05:30`) };
@@ -102,10 +101,6 @@ export async function cleanup(v: { what: CleanWhat; from: string; to: string; dr
       const q = { date: { $gte: v.from, $lte: v.to } };
       count = await Attendance.countDocuments(q).session(session);
       if (!v.dryRun) await Attendance.deleteMany(q, { session });
-    } else if (v.what === "design") {
-      const q = { createdAt: range };
-      count = await Design.countDocuments(q).session(session);
-      if (!v.dryRun) await Design.deleteMany(q, { session });
     } else if (v.what === "activity") {
       const q = { at: range };
       count = await Activity.countDocuments(q).session(session);

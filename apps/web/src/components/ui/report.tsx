@@ -17,9 +17,9 @@ export function SummaryStrip({ items, reportsTo }: { items: { label: string; val
     <section className="glass rounded-2xl border p-4" aria-label="Summary">
       <div className={`grid grid-cols-2 gap-y-4 ${cols}`}>
         {items.map((i) => (
-          <div key={i.label} className="min-w-0 border-l border-border px-4 first:border-l-0">
+          <div key={i.label} className="min-w-0 border-l border-border px-2 first:border-l-0 sm:px-4">
             <p className="text-xs text-muted">{i.label}</p>
-            <p className="mt-1 truncate text-xl font-semibold tabular-nums" style={i.tone ? { color: color[i.tone] } : undefined}>{i.value}</p>
+            <p className="mt-1 text-base font-semibold tabular-nums [overflow-wrap:anywhere] sm:text-xl" style={i.tone ? { color: color[i.tone] } : undefined}>{i.value}</p>
           </div>
         ))}
       </div>

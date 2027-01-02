@@ -10,8 +10,6 @@ import { inputDate, money, num, shortDate, todayInput } from "../lib/format";
 import { Badge, Panel, Row, Skeleton } from "../components/ui";
 import { Avatar, btnG, btnP, Confirm, Field, inp, Modal, StateBox } from "../components/ui/kit";
 import { useAction, useToast } from "../components/ui/toast";
-import { ReportButton } from "../components/ui/report";
-import { partyEntries } from "../lib/partyReport";
 import { SupplierForm } from "./Suppliers";
 
 type Data = { supplier: Supplier; ledger: LedgerRow[]; payments: SupplierPayment[]; totals: { work: number; paid: number; outstanding: number } };
@@ -90,16 +88,15 @@ export default function SupplierProfile() {
           <div><h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{s.name}</h1><p className="text-sm text-muted">{s.category} · {s.phone}{s.address ? ` · ${s.address}` : ""}</p></div>
         </div>
         <div className="flex gap-2">
-          <ReportButton label="Report" build={() => ({ ...partyEntries({ ledger, payments, invoices: [] }, "suppliers", [s]), title: `${s.name} report` })} />
           <button className={btnG} onClick={() => setEdit(true)} aria-label="Edit supplier"><Pencil size={15} /></button>
         </div>
       </header>
       {s.notes && <p className="glass rounded-xl border px-4 py-3 text-sm">{s.notes}</p>}
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
         {[["Total work", totals.work], ["Paid", totals.paid], ["Outstanding", totals.outstanding]].map(([l, v], i) => (
-          <div key={l as string} className="glass rounded-2xl border p-4"><p className="text-xs text-muted">{l}</p>
-            <p className="mt-1.5 truncate text-lg font-semibold tabular-nums md:text-xl" style={i === 2 && totals.outstanding > 0 ? { color: "var(--warn)" } : undefined}>{money(v as number)}</p></div>
+          <div key={l as string} className="glass min-w-0 rounded-2xl border p-2.5 sm:p-4"><p className="text-xs text-muted">{l}</p>
+            <p className="mt-1.5 text-[13px] font-semibold tabular-nums [overflow-wrap:anywhere] sm:text-lg md:text-xl" style={i === 2 && totals.outstanding > 0 ? { color: "var(--warn)" } : undefined}>{money(v as number)}</p></div>
         ))}
       </div>
 
@@ -114,7 +111,7 @@ export default function SupplierProfile() {
           <ul>{ledger.map((l) => (
             <Row key={l.id}
               title={<span className={l.status === "cancelled" ? "line-through opacity-60" : ""}>{l.kind === "purchase" && l.purchaseId ? <Link to={`/billing/purchase/${l.purchaseId}`} className="hover:underline">{l.designNo} · Purchase</Link> : <>{l.designNo} · {l.stage}</>}</span>}
-              sub={l.kind === "manual" ? `${shortDate(l.date)}${l.notes ? ` · ${l.notes}` : ""}` : l.kind === "purchase" ? `${shortDate(l.date)} · Purchase of ${num(l.qty)} units · ${money(l.amount)}` : `${shortDate(l.date)} · ${num(l.qty)} × ₹${l.rate} = ${money(l.amount)}`}
+              sub={l.kind === "manual" ? `${shortDate(l.date)}${l.notes ? ` · ${l.notes}` : ""}` : l.kind === "purchase" ? <Link to={`/billing/purchase/${l.purchaseId}`} className="block">{`${shortDate(l.date)} · Purchase of ${num(l.qty)} units · ${money(l.amount)} · Open ›`}</Link> : `${shortDate(l.date)} · ${num(l.qty)} × ₹${l.rate} = ${money(l.amount)}`}
               right={l.status === "cancelled" ? <Badge tone="bad">Reversed</Badge> : <><p className="font-medium tabular-nums">{money(l.amount)}</p><p className="text-xs text-muted">Paid {money(l.paid)} · Due {money(l.outstanding)}</p>{l.kind === "manual" && tools({ kind: "got", id: l.id, amount: l.amount, date: l.date, note: l.notes })}</>} />
           ))}</ul>
         )}

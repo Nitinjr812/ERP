@@ -92,7 +92,7 @@ function StockBilling({ s }: { s: S }) {
   );
 }
 
-const KINDS = [["supplier", "Supplier entries (You gave / You got)"], ["cashbook", "Cash book (typed entries)"], ["attendance", "Attendance"], ["activity", "Activity log"], ["design", "Design Book (all designs)"]];
+const KINDS = [["supplier", "Supplier entries (You gave / You got)"], ["cashbook", "Cash book (typed entries)"], ["attendance", "Attendance"], ["activity", "Activity log"]];
 
 function DeleteData() {
   const qc = useQueryClient();
@@ -113,9 +113,8 @@ function DeleteData() {
   const reset = () => { setFound(null); setWord(""); };
   return (
     <Section title="Delete old data">
-      <p className="text-xs text-muted">Only for the current branch. This cannot be undone, so take a backup first. Bills, purchases and stock are not deleted here.</p>
+      <p className="text-xs text-muted">Only for the current branch. This cannot be undone, so take a backup first. Bills, purchases, stock and designs are not deleted here.</p>
       <Field label="What to delete"><select className={inp} value={what} onChange={(e) => { setWhat(e.target.value); reset(); }}>{KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
-      {what === "design" && <p className="text-xs text-muted">Designs made between these dates are deleted, finished and unfinished. Supplier balances and stock stay as they are.</p>}
       <div className="grid grid-cols-2 gap-3">
         <Field label="From"><input className={inp} type="date" value={from} onChange={(e) => { setFrom(e.target.value); reset(); }} /></Field>
         <Field label="To"><input className={inp} type="date" value={to} onChange={(e) => { setTo(e.target.value); reset(); }} /></Field>

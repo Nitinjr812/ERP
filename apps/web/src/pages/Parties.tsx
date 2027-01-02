@@ -16,10 +16,10 @@ export default function Parties() {
   const suppliers = useQuery({ queryKey: ["suppliers"], queryFn: api.suppliers.list });
   // Like a khata book: a customer who owes us, or a supplier we paid in advance, is "you will get"; a supplier we owe, or a customer who paid in advance, is "you will give".
   const pos = (n: number) => Math.max(0, n), neg = (n: number) => Math.max(0, -n);
-  const toGet = (customers.data ?? []).reduce((s, c) => s + pos(c.outstanding), 0) + (suppliers.data ?? []).reduce((s, x) => s + neg(x.outstanding), 0);
-  const toGive = (suppliers.data ?? []).reduce((s, x) => s + pos(x.outstanding), 0) + (customers.data ?? []).reduce((s, c) => s + neg(c.outstanding), 0);
+  // Each tab adds up only its own people.
+  const balances = tab === "customers" ? (customers.data ?? []).map((c) => c.outstanding) : (suppliers.data ?? []).map((x) => -x.outstanding); // plus = you will get
+  const toGet = balances.reduce((s, n) => s + pos(n), 0), toGive = balances.reduce((s, n) => s + neg(n), 0);
   const tabs = [["customers", "Customers", Users], ["suppliers", "Suppliers", Truck]] as const;
-  // Both totals stay on screen in either tab, like the top of a khata book.
   const summary = <SummaryStrip reportsTo={`/reports?tab=${tab}`} items={[{ label: "You will give", value: money(toGive), tone: "bad" }, { label: "You will get", value: money(toGet), tone: "ok" }]} />;
   return (
     <div className="space-y-5">

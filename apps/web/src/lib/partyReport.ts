@@ -1,11 +1,11 @@
-import type { InvoiceRow, LedgerRow, SupplierPayment } from "../api/types";
+import type { ReportData } from "../api/types";
 import { inputDate } from "./format";
 import { inr, type ReportTable } from "./exportReport";
 
 type Line = { date: string; what: string; got: number; gave: number };
 
 /** Every entry of the chosen parties, oldest first, with a running balance (plus = you will give, minus = you will get). */
-export function partyEntries(d: { ledger: LedgerRow[]; payments: SupplierPayment[]; invoices: InvoiceRow[] }, kind: "customers" | "suppliers", parties: { id: string; name: string }[]): ReportTable {
+export function partyEntries(d: ReportData, kind: "customers" | "suppliers", parties: { id: string; name: string }[]): ReportTable {
   const rows: (string | number)[][] = [];
   let total = 0;
   for (const p of parties) {

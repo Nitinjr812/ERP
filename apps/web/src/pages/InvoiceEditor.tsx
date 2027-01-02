@@ -8,11 +8,11 @@ import { calcLine, calcTotals } from "../lib/billing";
 import { money, num, todayInput } from "../lib/format";
 import { Skeleton } from "../components/ui";
 import { area, bad, btnG, btnP, Field, inp, StateBox } from "../components/ui/kit";
+import { BILL_KEYS } from "../lib/billKeys";
 import { useAction } from "../components/ui/toast";
 
 interface Line { key: string; itemId: string; qty: string; rate: string; discount: string; taxId: string }
 const blank = (): Line => ({ key: Math.random().toString(36).slice(2), itemId: "", qty: "1", rate: "", discount: "0", taxId: "" });
-const KEYS = [["invoices"], ["invoice"], ["dashboard"]];
 
 function Editor({ initial }: { initial?: InvoiceRow }) {
   const nav = useNavigate();
@@ -34,7 +34,7 @@ function Editor({ initial }: { initial?: InvoiceRow }) {
   const totals = calcTotals(calc);
   const set = (key: string, p: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...p } : l)));
 
-  const save = useAction((v: InvoiceInput) => (initial ? api.invoices.update(initial.id, v) : api.invoices.create(v)), { keys: KEYS, ok: initial ? "Draft saved" : "Draft created", done: (r) => nav(`/billing/${r.id}`) });
+  const save = useAction((v: InvoiceInput) => (initial ? api.invoices.update(initial.id, v) : api.invoices.create(v)), { keys: BILL_KEYS, ok: initial ? "Bill saved" : "Draft created", done: (r) => nav(`/billing/${r.id}`) });
   const submit = () => {
     if (!customerId) return setErr("Choose a customer.");
     const filled = lines.filter((l) => l.itemId);
@@ -49,7 +49,7 @@ function Editor({ initial }: { initial?: InvoiceRow }) {
     <div className="space-y-5">
       <Link to={initial ? `/billing/${initial.id}` : "/billing"} className="inline-flex items-center gap-1 text-sm text-muted hover:text-fg"><ArrowLeft size={16} />{initial ? initial.no : "Billing"}</Link>
       <h1 className="text-3xl font-semibold tracking-tight">{initial ? `Edit ${initial.no}` : "Create bill"}</h1>
-      <p className="-mt-3 text-sm text-muted">Saved as a draft. Stock is only deducted when you confirm the invoice.</p>
+      <p className="-mt-3 text-sm text-muted">{initial?.status === "confirmed" ? "This bill is confirmed, so saving also corrects the stock." : "Saved as a draft. Stock is only deducted when you confirm the invoice."}</p>
 
       <section className="glass grid gap-4 rounded-2xl border p-5 md:grid-cols-2">
         <Field label="Customer"><select className={inp} value={customerId} onChange={(e) => setCustomer(e.target.value)}><option value="">Choose a customer…</option>{(customers.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}{c.city ? `, ${c.city}` : ""}</option>)}</select></Field>
@@ -95,7 +95,7 @@ function Editor({ initial }: { initial?: InvoiceRow }) {
       </section>
 
       {err && <p role="alert" className="text-sm" style={bad}>{err}</p>}
-      <div className="flex justify-end gap-2"><button className={btnG} onClick={() => nav(-1)}>Cancel</button><button className={btnP} disabled={save.isPending} onClick={submit}>{save.isPending ? "Saving…" : "Save as draft"}</button></div>
+      <div className="flex justify-end gap-2"><button className={btnG} onClick={() => nav(-1)}>Cancel</button><button className={btnP} disabled={save.isPending} onClick={submit}>{save.isPending ? "Saving…" : initial?.status === "confirmed" ? "Save changes" : "Save as draft"}</button></div>
     </div>
   );
 }
@@ -105,6 +105,6 @@ export default function InvoiceEditor() {
   const q = useQuery({ queryKey: ["invoice", id], queryFn: () => api.invoices.get(id!), enabled: !!id });
   if (id && q.isLoading) return <Skeleton className="h-96" />;
   if (id && (q.isError || !q.data)) return <StateBox kind="error" text="This invoice could not be loaded." onRetry={q.refetch} />;
-  if (q.data && q.data.status !== "draft") return <StateBox kind="empty" text="Only draft invoices can be edited." />;
+  if (q.data && q.data.status === "cancelled") return <StateBox kind="empty" text="A cancelled bill can't be edited." />;
   return <Editor initial={q.data} />;
 }

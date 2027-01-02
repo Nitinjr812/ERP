@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { CashEntry } from "../models.js";
 import { Category, Customer, Invoice, StockItem, StockMovement, nextSeq } from "../models.js";
 import { tx } from "../db.js";
 import { calcLine, calcTotals, netOf, r2, rowOf, sum } from "../calc.js";
@@ -146,12 +147,40 @@ export const invoices = {
     await act(actor, `Created draft ${no}`);
     return row(inv);
   },
+  /** Drafts and confirmed bills can be edited. On a confirmed bill the old quantities go back to stock and the new ones come out, in one step. */
   async update(id: string, v: any, actor: Actor) {
-    const inv = await loadInv(id);
-    if (inv.status !== "draft") fail("Only draft invoices can be edited.");
-    inv.set({ customerId: v.customerId, date: new Date(v.date), notes: v.notes || undefined, ...(await buildItems(v)) });
-    await inv.save(); await act(actor, `Edited draft ${inv.no}`);
-    return row(inv);
+    const built = await buildItems(v);
+    const stamp = `${id}:${uid()}`;
+    return tx(async (session) => {
+      const inv = await loadInv(id, session);
+      if (inv.status === "cancelled") fail("A cancelled bill can't be edited.");
+      const live = inv.status === "confirmed";
+      if (live && !(await can(actor.role, "billing.confirm"))) fail("You don't have permission to edit a confirmed bill.", 403);
+      if (inv.returns.length) fail("This bill has returns, so it can't be edited. Delete it and make it again.");
+      if (live) for (const [iid, q] of qtyByItem(inv)) await applyMovement(session, iid, "sale_cancel", q, "invoice-edit", stamp, { note: inv.no, by: actor.name });
+      inv.set({ customerId: v.customerId, date: new Date(v.date), notes: v.notes || undefined, ...built });
+      if (live) {
+        if (netOf(inv).outstanding < 0 || inv.total + 0.005 < sum(inv.payments.map((x: any) => x.amount))) fail("The new total is less than what is already paid.");
+        for (const [iid, q] of qtyByItem(inv)) await applyMovement(session, iid, "sale", -q, "invoice-edit", stamp, { note: inv.no, by: actor.name });
+        const cust = await Customer.findById(inv.customerId).session(session);
+        await CashEntry.updateMany({ source: "invoice-payment", sourceId: { $in: inv.payments.map((x: any) => x.id) } }, { $set: { party: cust?.name, partyId: inv.customerId } }, { session });
+      }
+      await inv.save({ session }); await act(actor, `Edited bill ${inv.no}`);
+      return row(inv);
+    });
+  },
+  /** Removes a bill completely: unsold goods go back to stock and its payments leave the cash book. */
+  async remove(id: string, actor: Actor) {
+    return tx(async (session) => {
+      const inv = await loadInv(id, session);
+      if (inv.status === "confirmed") {
+        const out = qtyByItem(inv);
+        inv.returns.forEach((r: any) => r.lines.forEach((l: any) => out.set(l.itemId, r2((out.get(l.itemId) ?? 0) - l.qty))));
+        for (const [iid, q] of out) if (q > 0) await applyMovement(session, iid, "sale_cancel", q, "invoice-delete", id, { note: inv.no, by: actor.name });
+      }
+      await CashEntry.deleteMany({ source: "invoice-payment", sourceId: { $in: inv.payments.map((x: any) => x.id) } }, { session });
+      await inv.deleteOne({ session }); await act(actor, `Deleted bill ${inv.no}`);
+    });
   },
   /** Draft -> Confirmed. Deducts stock exactly once, atomically. Re-confirming is a no-op. */
   async confirm(id: string, override: { reason: string } | undefined, actor: Actor) {

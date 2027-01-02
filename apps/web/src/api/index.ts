@@ -100,6 +100,8 @@ export const api = {
     create: (v: PurchaseInput) => post<Purchase>("/purchases", v),
     addPayment: (id: string, v: { amount: number; date: string; method: string; note?: string }) => post<void>(`/purchases/${id}/payments`, v),
     cancel: (id: string) => post<void>(`/purchases/${id}/cancel`),
+    update: (id: string, v: { date: string; notes?: string; items: { id: string; qty: number; rate: number }[] }) => put<void>(`/purchases/${id}`, v),
+    remove: (id: string) => req<void>("DELETE", `/purchases/${id}`),
   },
   cashbook: {
     range: (from: string, to: string) => get<CashBook>(`/cashbook?from=${from}&to=${to}`),
@@ -129,6 +131,7 @@ export const api = {
     confirm: (id: string, override?: { reason: string }) => post<InvoiceRow>(`/invoices/${id}/confirm`, { override }),
     cancel: (id: string) => post<InvoiceRow>(`/invoices/${id}/cancel`),
     addPayment: (id: string, v: { amount: number; date: string; method: PayMethod; note?: string }) => post<void>(`/invoices/${id}/payments`, v),
+    remove: (id: string) => req<void>("DELETE", `/invoices/${id}`),
     returnItems: (id: string, v: { lines: { itemId: string; qty: number }[]; note?: string }) => post<void>(`/invoices/${id}/returns`, v),
   },
   users: {

@@ -108,6 +108,9 @@ api.get("/stock/:id/statement", h((req) => stock.statement(req.params.id, { from
 api.get("/purchases", h(() => purchases.list()));
 api.get("/purchases/:id", h((req) => purchases.get(req.params.id)));
 api.post("/purchases", need("purchases.create"), h((req) => purchases.create(S.purchase.parse(req.body), req.user!)));
+const purchaseEdit = z.object({ date, notes: str(500), items: z.array(z.object({ id: z.string(), qty: num.positive("Quantity must be above zero"), rate: num.min(0) })).min(1) });
+api.put("/purchases/:id", need("purchases.create"), h(async (req) => { await purchases.update(req.params.id, purchaseEdit.parse(req.body), req.user!); }));
+api.delete("/purchases/:id", need("billing.cancel"), h(async (req) => { await purchases.remove(req.params.id, req.user!); }));
 api.post("/purchases/:id/payments", need("suppliers.pay"), h(async (req) => { await purchases.addPayment(req.params.id, S.invPay.parse(req.body), req.user!); }));
 api.post("/purchases/:id/cancel", need("billing.cancel"), h(async (req) => { await purchases.cancel(req.params.id, req.user!); }));
 
@@ -138,7 +141,7 @@ api.put("/supplier-entries/:id", need("suppliers.pay"), h(async (req) => { await
 api.delete("/supplier-entries/:id", need("suppliers.pay"), h(async (req) => { await entries.removeGot(req.params.id, req.user!); }));
 api.put("/supplier-payments/:id", need("suppliers.pay"), h(async (req) => { await entries.editPayment(req.params.id, entry.parse(req.body), req.user!); }));
 api.delete("/supplier-payments/:id", need("suppliers.pay"), h(async (req) => { await entries.removePayment(req.params.id, req.user!); }));
-api.post("/cleanup", need("settings.manage"), h((req) => cleanup(z.object({ what: z.enum(["cashbook", "supplier", "attendance", "activity", "design"]), from: date, to: date, dryRun: z.boolean() }).parse(req.body), req.user!)));
+api.post("/cleanup", need("settings.manage"), h((req) => cleanup(z.object({ what: z.enum(["cashbook", "supplier", "attendance", "activity"]), from: date, to: date, dryRun: z.boolean() }).parse(req.body), req.user!)));
 /** Photos are sent as soon as they are picked, so pressing Save later only sends a short link. */
 api.post("/uploads", h(async (req) => ({ url: await saveImage(S.photo.parse(req.body).photo) })));
 
@@ -165,6 +168,7 @@ api.get("/invoices", h(() => invoices.list()));
 api.post("/invoices", need("billing.create"), h((req) => invoices.create(S.invoice.parse(req.body), req.user!)));
 api.get("/invoices/:id", h((req) => invoices.get(req.params.id)));
 api.put("/invoices/:id", need("billing.create"), h((req) => invoices.update(req.params.id, S.invoice.parse(req.body), req.user!)));
+api.delete("/invoices/:id", need("billing.cancel"), h(async (req) => { await invoices.remove(req.params.id, req.user!); }));
 api.post("/invoices/:id/confirm", need("billing.confirm"), h((req) => invoices.confirm(req.params.id, S.confirm.parse(req.body ?? {}).override, req.user!)));
 api.post("/invoices/:id/cancel", need("billing.cancel"), h((req) => invoices.cancel(req.params.id, req.user!)));
 api.post("/invoices/:id/payments", need("billing.payment"), h((req) => invoices.addPayment(req.params.id, S.invPay.parse(req.body), req.user!)));

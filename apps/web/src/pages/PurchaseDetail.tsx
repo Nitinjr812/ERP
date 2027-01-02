@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Printer, Undo2, Wallet } from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, Pencil, Printer, Trash2, Undo2, Wallet } from "lucide-react";
 import { api } from "../api";
-import type { PayMethod } from "../api/types";
+import type { PayMethod, Purchase } from "../api/types";
 import { useAuth } from "../auth/AuthProvider";
 import { Badge, Panel, Skeleton } from "../components/ui";
 import { btnG, btnP, Confirm, Field, inp, Modal, StateBox } from "../components/ui/kit";
+import { BILL_KEYS } from "../lib/billKeys";
 import { useAction } from "../components/ui/toast";
-import { dateTime, money, num, shortDate, todayInput } from "../lib/format";
+import { dateTime, inputDate, money, num, shortDate, todayInput } from "../lib/format";
 import { can } from "../lib/permissions";
 
 const KEYS = [["purchase"], ["purchases"], ["stock"], ["suppliers"], ["supplier"], ["cashbook"], ["movements"], ["stock-statement"]];
@@ -34,6 +35,32 @@ function PayForm({ id, due, onClose }: { id: string; due: number; onClose: () =>
   );
 }
 
+function EditForm({ p, onClose }: { p: Purchase; onClose: () => void }) {
+  const [date, setDate] = useState(inputDate(p.date));
+  const [notes, setNotes] = useState(p.notes ?? "");
+  const [lines, setLines] = useState(p.items.map((l) => ({ id: l.id, name: l.name, unit: l.unit, qty: String(l.qty), rate: String(l.rate) })));
+  const save = useAction(() => api.purchases.update(p.id, { date, notes: notes || undefined, items: lines.map((l) => ({ id: l.id, qty: Number(l.qty), rate: Number(l.rate) })) }), { keys: BILL_KEYS, ok: "Purchase saved", done: onClose });
+  const set = (id: string, v: { qty?: string; rate?: string }) => setLines((ls) => ls.map((l) => (l.id === id ? { ...l, ...v } : l)));
+  return (
+    <Modal title={`Edit ${p.no}`} onClose={onClose}>
+      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(undefined); }}>
+        <Field label="Date"><input className={inp} type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+        {lines.map((l) => (
+          <div key={l.id} className="space-y-2 rounded-xl border border-border p-3">
+            <div className="flex items-center justify-between"><p className="text-sm font-medium">{l.name}</p>{lines.length > 1 && <button type="button" aria-label={`Remove ${l.name}`} onClick={() => setLines((ls) => ls.filter((x) => x.id !== l.id))}><Trash2 size={16} /></button>}</div>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={`Quantity (${l.unit})`}><input className={inp} inputMode="decimal" value={l.qty} onChange={(e) => set(l.id, { qty: e.target.value })} /></Field>
+              <Field label="Rate (₹)"><input className={inp} inputMode="decimal" value={l.rate} onChange={(e) => set(l.id, { rate: e.target.value })} /></Field>
+            </div>
+          </div>
+        ))}
+        <Field label="Note"><input className={inp} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
+        <div className="flex justify-end gap-2"><button type="button" className={btnG} onClick={onClose}>Cancel</button><button className={btnP} disabled={save.isPending}>Save</button></div>
+      </form>
+    </Modal>
+  );
+}
+
 export default function PurchaseDetail() {
   const { id = "" } = useParams();
   const { user } = useAuth();
@@ -41,6 +68,10 @@ export default function PurchaseDetail() {
   const [paying, setPaying] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const cancel = useAction(() => api.purchases.cancel(id), { keys: KEYS, ok: "Purchase cancelled, stock taken back", done: () => setCancelling(false) });
+  const nav = useNavigate();
+  const [editing, setEditing] = useState(false);
+  const [doomed, setDoomed] = useState(false);
+  const del = useAction(() => api.purchases.remove(id), { keys: BILL_KEYS.filter((k) => k[0] !== "purchase"), ok: "Purchase deleted", done: () => nav("/billing?tab=purchases") });
   if (isLoading) return <Skeleton className="h-64" />;
   if (isError || !p) return <StateBox kind="error" text="This purchase could not be loaded." onRetry={refetch} />;
   const live = p.status === "confirmed";
@@ -55,6 +86,8 @@ export default function PurchaseDetail() {
         </div>
         <div className="flex flex-wrap gap-2 print:hidden">
           <button className={btnG} onClick={() => window.print()}><Printer size={16} />Print / PDF</button>
+          {live && can(user?.role, "purchases.create") && <button className={btnG} onClick={() => setEditing(true)}><Pencil size={16} />Edit</button>}
+          {can(user?.role, "billing.cancel") && <button className={btnG} onClick={() => setDoomed(true)}><Trash2 size={16} />Delete</button>}
           {live && p.outstanding > 0 && can(user?.role, "suppliers.pay") && <button className={btnP} onClick={() => setPaying(true)}><Wallet size={16} />Pay supplier</button>}
           {live && !p.payments.length && can(user?.role, "billing.cancel") && <button className={btnG} onClick={() => setCancelling(true)}><Undo2 size={16} />Cancel purchase</button>}
         </div>
@@ -88,6 +121,8 @@ export default function PurchaseDetail() {
           <ul>{p.payments.map((x) => <li key={x.id} className="flex items-center justify-between border-t border-border py-2.5 text-sm first:border-t-0"><span>{dateTime(x.date)} · {x.method}</span><b className="tabular-nums">{money(x.amount)}</b></li>)}</ul>
         </Panel>
       )}
+      {editing && <EditForm p={p} onClose={() => setEditing(false)} />}
+      {doomed && <Confirm title="Delete this purchase?" danger label="Delete" busy={del.isPending} onClose={() => setDoomed(false)} onConfirm={() => del.mutate(undefined)} body="Its goods leave stock, and its amount and payments are removed. This cannot be undone." />}
       {paying && <PayForm id={p.id} due={p.outstanding} onClose={() => setPaying(false)} />}
       {cancelling && <Confirm title="Cancel this purchase?" danger body="The goods are taken out of stock again and the amount owed to the supplier is removed. This only works while nothing has been paid and the stock is still there." label="Cancel purchase" busy={cancel.isPending} onConfirm={() => cancel.mutate(undefined)} onClose={() => setCancelling(false)} />}
     </div>
